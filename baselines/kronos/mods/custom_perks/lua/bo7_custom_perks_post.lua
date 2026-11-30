@@ -65,14 +65,6 @@ local CUSTOM = {
         desc = "Crouch to charge, stand up to launch yourself forward. The longer you charge, the further you go.",
         icon = "ui_icon_perks_zm_blaze_phase",
     },
-    {
-        ref = "specialty_vitality", code = 70, name = "Vitality",
-
-        hidden = true,
-        creator = "Gauty",
-        desc = "Regenerates health while crouched.",
-        icon = "ui_icon_perks_zm_custom",
-    },
     { ref = "specialty_jug2", code = 71, name = "Roo Brew",
       creator = "Gauty", desc = "Jump five times as high. Equip Moon Hop to reduce gravity for 5 seconds after jumping.", icon = "ui_icons_perks_zm_roo_brew" },
     { ref = "specialty_hunters_mark", code = 87, name = "Hunter's Hooch",
@@ -2510,8 +2502,6 @@ local AUG_PERKS = {
       selection = tortoiseSelection, pickDvar = "bo7_cp_tortoise_pick", syncBase = 7000, ackDvar = "bo7_cp_tortoise_pick_ack", lootBase = 2147483030 },
     { key = "gautys_gold", label = "Gauty's Gold", ref = GAUTYS_GOLD_REF, refHash = GAUTYS_GOLD_REF_HASH, augments = GAUTYS_GOLD_AUGMENTS,
       selection = gautys_goldSelection, pickDvar = "bo7_cp_gautys_gold_pick", syncBase = 4000, ackDvar = "bo7_cp_gold_pick_ack", lootBase = 2147483040 },
-    { key = "vitality", label = "Vitality", ref = VITALITY_REF, refHash = VITALITY_REF_HASH, augments = VITALITY_AUGMENTS,
-      selection = vitalitySelection, pickDvar = "bo7_cp_vitality_pick", syncBase = 5000, ackDvar = "bo7_cp_vitality_pick_ack", minorLootOffset = 10, lootBase = 2147481000 },
 }
 if VITALITY_HIDDEN then
     for i = #AUG_PERKS, 1, -1 do

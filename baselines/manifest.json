@@ -279,7 +279,7 @@
     {
       "path": "kronos/mods/custom_perks/lua/bo7_custom_perks_post.lua",
       "url": "baselines/kronos/mods/custom_perks/lua/bo7_custom_perks_post.lua",
-      "sha256": "515959aba903f43292f0ef8e55caf723cd528ddb1307b228a09f89ca5cf00e31"
+      "sha256": "e11a501e788178e3215d42cd4f38c7b515ca14ba7304d10074c7670da0aaf9e9"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_custom_perk_pack_assets_post.lua",
@@ -315,11 +315,6 @@
       "path": "kronos/mods/custom_perks/lua/bo7_slot_machine_post.lua",
       "url": "baselines/kronos/mods/custom_perks/lua/bo7_slot_machine_post.lua",
       "sha256": "a12c761669705411f3aca17b8e23ae541c62438af5ea9414444e77e5834cbb1f"
-    },
-    {
-      "path": "kronos/mods/custom_perks/lua/bo7_vitality_icon_post.lua",
-      "url": "baselines/kronos/mods/custom_perks/lua/bo7_vitality_icon_post.lua",
-      "sha256": "6795b6f907021035000e9bce31c08872375b4cdd223a62f22444f813d6ea98b4"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_whos_who_prompt_post.lua",
@@ -427,11 +422,6 @@
       "sha256": "896f73fa58d21d44cc02c0eb17984da2327ae04f429ffb977fb682f88e348ee8"
     },
     {
-      "path": "kronos/mods/custom_perks/scripts/perk_vitality.gsc",
-      "url": "baselines/kronos/mods/custom_perks/scripts/perk_vitality.gsc",
-      "sha256": "273bfd7c1714378f465e233f40f65e8275925e0b56bac6271a4d4e65327b99b0"
-    },
-    {
       "path": "kronos/mods/custom_perks/scripts/perk_whos_who.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_whos_who.gsc",
       "sha256": "8ef939e539ad370bfd5f6c2cfb377159e62319a450a8e790bd70a06a5e94c1a1"
@@ -439,7 +429,7 @@
     {
       "path": "kronos/mods/custom_perks/scripts/zm_cp_custom_perks.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/zm_cp_custom_perks.gsc",
-      "sha256": "4a6fb24dfdee693f1791eaf7846d5cb6bc37a0d2f9a7e23c91df67825c2af79a"
+      "sha256": "5c099c73d8aa1073d6e59f8c6f04d3d32183363d6d7d350bf1e3b1041e2cd226"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/zm_cp_slot_machine.gsc",
@@ -455,6 +445,11 @@
       "path": "perk_template.gsc.template",
       "url": "baselines/perk_template.gsc.template",
       "sha256": "60a8a909f5fa06b7158694d6fce823ac3290f3316e0a9b42eedd66dd0311d9be"
+    },
+    {
+      "path": "REMOVED_PERKS.txt",
+      "url": "baselines/REMOVED_PERKS.txt",
+      "sha256": "37cfc7a7c27ee49bc68b81b6d03266d19eff38c5e6f42bbf3bb239bf3893d5d1"
     }
   ]
 }

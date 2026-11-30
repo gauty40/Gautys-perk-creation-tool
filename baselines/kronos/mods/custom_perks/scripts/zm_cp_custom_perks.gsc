@@ -962,7 +962,6 @@ function on_wunderfizz_purchase( channel, menuitemindex )
     if ( self cp_receive_generated_killstreak_kool_aid( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_whos_who( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_twin_spirit( channel, menuitemindex ) ) return;
-    if ( self cp_receive_generated_vitality( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_tortoise( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_gautys_gold( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_bandolier( channel, menuitemindex ) ) return;
@@ -1510,11 +1509,7 @@ function on_wunderfizz_purchase( channel, menuitemindex )
         return;
     }
     {}
-    if ( menuitemindex == 1770 || ( isstring( menuitemindex ) && menuitemindex == "1770" ) )
-    {
-        self thread purchase_custom_perk( "vitality", "specialty_vitality" );
-    }
-    else if ( menuitemindex == 1778 || ( isstring( menuitemindex ) && menuitemindex == "1778" ) )
+    if ( menuitemindex == 1778 || ( isstring( menuitemindex ) && menuitemindex == "1778" ) )
     {
         self thread purchase_custom_perk( "bandolier", "specialty_bandolier" );
     }

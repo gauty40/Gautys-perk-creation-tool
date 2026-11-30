@@ -1,0 +1,4 @@
+kronos/mods/custom_perks/scripts/perk_vitality.gsc
+kronos/mods/custom_perks/lua/bo7_vitality_icon_post.lua
+kronos/custom_scripts/perk_vitality.gsc
+kronos/Assets/Lua/bo7_vitality_icon_post.lua
