@@ -31,6 +31,8 @@ local DVARS = {
     "bo7_cp_off_whos_who", "bo7_cp_whos_who_pick",
     "bo7_cp_off_samurais_sake",
     "bo7_cp_off_twin_spirit",
+    "bo7_cp_twin_spirit_pick",
+    "bo7_cp_wf_eternal",
 }
 local INDEX = {}
 for i, name in ipairs(DVARS) do INDEX[name] = i end

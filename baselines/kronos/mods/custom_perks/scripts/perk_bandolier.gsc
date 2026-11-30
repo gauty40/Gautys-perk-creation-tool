@@ -1,7 +1,9 @@
 // @augment major Stowed Reload | Weapons you are not holding slowly refill their magazines from reserve ammo.
 // @augment major Deep Pockets | Increases the extra reserve ammo from 50% to 100%.
-// @augment minor Restock | At the end of every round, your weapons are refilled to the extended maximum.
 // @augment minor Magazine Mule | Killing a zombie has a 5% chance to refill the magazine of your held weapon.
+
+
+
 #using scripts\common\ai\aitypes\shared\zombie\zombie_utils;
 #using scripts\common\callbacks;
 #using scripts\common\utility;
@@ -56,7 +58,6 @@ give_bandolier_perk()
     {}
     self.bb_prev = [];
     self thread bandolier_loop();
-    self thread bandolier_round_restock();
 }
 function bandolier_extra_now()
 {
@@ -161,48 +162,6 @@ function bandolier_extend_stock( w_weapon, n_extra )
     }
     self.bb_prev[ str_key ] = n_stock;
 }
-function bandolier_round_restock()
-{
-    self endon( #"disconnect" );
-    self endon( "specialty_bandolier_stop" );
-    level endon( #"game_ended" );
-    while ( true )
-    {
-        level utility::waittill_any( "between_round_over", "round_end_finished", "on_round_end" );
-        n_major_augment = 0;
-        if ( isdefined( self.cp_bandolier_major ) )
-        {
-            n_major_augment = self.cp_bandolier_major;
-        }
-        n_minor_augment = 0;
-        if ( isdefined( self.cp_bandolier_minor ) )
-        {
-            n_minor_augment = self.cp_bandolier_minor;
-        }
-        n_bonus_augment = 0;
-        if ( isdefined( self.cp_bandolier_bonus ) )
-        {
-            n_bonus_augment = self.cp_bandolier_bonus;
-        }
-        if ( ( n_minor_augment != 1 && n_bonus_augment != 1 ) || !isalive( self ) )
-        {
-            continue;
-        }
-        n_extra = self bandolier_extra_now();
-        foreach ( w_weapon in self getweaponslistprimaries() )
-        {
-            n_normal = utility::get_max_stock_ammo( w_weapon, 0 );
-            if ( !isdefined( w_weapon ) || w_weapon == level.weaponnone || !isdefined( n_normal ) || n_normal <= 0 )
-            {
-                continue;
-            }
-            n_extended = int( n_normal * ( 1 + n_extra ) );
-            self setweaponammostock( w_weapon, n_extended );
-            self.bb_prev[ "" + w_weapon.basename ] = n_extended;
-        }
-        {}
-    }
-}
 function bandolier_on_zombie_damage( params )
 {
     n_damage = params.idamage;
@@ -226,7 +185,7 @@ function bandolier_on_zombie_damage( params )
     {
         n_bonus_augment = e_attacker.cp_bandolier_bonus;
     }
-    if ( ( n_minor_augment != 2 && n_bonus_augment != 2 ) || n_damage < self.health || isdefined( self.bb_counted ) )
+    if ( ( n_minor_augment != 1 && n_bonus_augment != 1 ) || n_damage < self.health || isdefined( self.bb_counted ) )
     {
         return n_damage;
     }

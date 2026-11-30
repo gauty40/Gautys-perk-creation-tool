@@ -67,6 +67,8 @@ local CUSTOM = {
     },
     {
         ref = "specialty_vitality", code = 70, name = "Vitality",
+
+        hidden = true,
         creator = "Gauty",
         desc = "Regenerates health while crouched.",
         icon = "ui_icon_perks_zm_custom",
@@ -88,19 +90,22 @@ local CUSTOM = {
     { ref = "specialty_pack_a_box", code = 91, name = "Pack-A-Box",
       creator = "Gauty", desc = "Mystery Box weapons can come out Pack-a-Punched: 50% PaP 1, 10% PaP 2, 1% PaP 3, 0.5% PaP 4.", icon = "ui_icon_perks_pack_a_box" },
     { ref = "specialty_blood_wolf_bite", code = 92, name = "Blood Wolf Bite",
-      creator = "Gauty", desc = "Dealing heavy damage in a short time summons a friendly hellhound that hunts zombies for 30 seconds (45 second cooldown).", icon = "ui_icon_perks_blood_wolf_bite" },
+      creator = "Gauty", desc = "Dealing heavy damage in a short time summons a friendly hellhound that hunts zombies for 30 seconds (45 second cooldown).", icon = "ui_icon_perks_blood_wolf_bite",
+      hudIcon = "ui_icon_perks_blood_wolf_bite_empty" },
     { ref = "specialty_bull_ice_blast", code = 93, name = "Ice Cold Cola",
       creator = "Gauty", desc = "While in the air, press crouch to slam down. The impact damages and freezes nearby zombies for 3 seconds; the higher you slam from, the more damage.", icon = "ui_icon_perks_ice_cold_cola" },
     { ref = "specialty_banana_colada", code = 94, name = "Banana Colada",
-      creator = "Gauty", desc = "Sliding leaves a toxic trail behind you. Zombies that walk through it fall over and take damage. 15 second cooldown.", icon = "ui_icon_perks_zm_banana_colada" },
+      creator = "Gauty", desc = "Sliding leaves a toxic trail behind you. Zombies that walk through it fall over and take damage. 15 second cooldown.", icon = "ui_icon_perks_zm_banana_colada",
+      hudIcon = "ui_icon_perks_zm_banana_colada_empty" },
     { ref = "specialty_killstreak_kool_aid", code = 95, name = "Killstreak Kool-Aid",
       creator = "Gauty", desc = "Every 150 kills earns you a random killstreak for free.", icon = "ui_icon_perks_killstreak_kool_aid" },
     { ref = "specialty_whos_who", code = 96, name = "Who's Who",
       creator = "Gauty", desc = "Instead of going down, leave a clone behind with your weapons and perks and escape as a ghost. Revive your clone within 60 seconds to get them back, or die. Once per round.", icon = "ui_icon_perks_whos_who" },
     { ref = "specialty_samurais_sake", code = 97, name = "Samurai's Sake",
       creator = "Zura", desc = "Melee hits reach further and ignore zombie armor, and you take 20% less damage holding a melee weapon. Every 30 melee kills unleashes an explosion around you.", icon = "ui_icon_perks_samurais_sake" },
-    { ref = "specialty_twin_spirit", code = 98, name = "Twin Spirit",
-      creator = "Gauty", desc = "A wisp orbits you. Every shot you fire, the wisp fires a copy at the same target." },
+    { ref = "specialty_twin_spirit", code = 98, name = "Twin Shot",
+      creator = "Gauty", desc = "Kills summon a wisp for a while, like Wisp Tea, and it slowly charges on its own too. Every shot you fire, the wisp fires a copy at the same target.", icon = "ui_icon_perks_twin_shot",
+      hudIcon = "ui_icon_perks_twin_shot_empty" },
 }
 local PLACEHOLDER_ICON = "ui_icon_perks_placeholder"
 for _, c in ipairs(CUSTOM) do
@@ -525,6 +530,8 @@ local function readDebugDvar(name)
     return tostring(value)
 end
 local function readCustomPerkManifest()
+
+    if S.perkManifest and S.perkManifestPoll == (S.polls or 0) then return S.perkManifest end
     if readDebugDvar("bo7_cp_perk_manifest_ready") ~= "1" then
         if not S.perkManifestWaitLogged then
             S.perkManifestWaitLogged = true
@@ -549,6 +556,7 @@ local function readCustomPerkManifest()
         S.perkManifest = registered
         do end
     end
+    S.perkManifestPoll = S.polls or 0
     return S.perkManifest
 end
 isCustomPerkAvailable = function(perk)
@@ -652,10 +660,13 @@ local function stockHudPerkDataLookup()
     return false
 end
 local function rankOf(c)
+
+    if c.rank0 then return c.rank0 end
     local n = 0
     for _, other in ipairs(CUSTOM) do
         if other.code < c.code then n = n + 1 end
     end
+    c.rank0 = n
     return n
 end
 local function hudIdFor(c)
@@ -675,14 +686,16 @@ local function installHudPerkIds()
     if not st then
         st = { original = keys[1].fn }
         st.wrapper = function(id, ...)
-            for _, c in ipairs(CUSTOM) do
+
+            local n = tonumber(id)
+            if n and n >= 17 and n <= 31 then for _, c in ipairs(CUSTOM) do
                 if isCustomPerkAvailable and isCustomPerkAvailable(c) then
                     local customId = hudIdFor(c)
                     if customId and tonumber(id) == customId then
                         return c.ref
                     end
                 end
-            end
+            end end
             return st.original(id, ...)
         end
         S.hooks.hudPerkIds = st
@@ -726,14 +739,20 @@ local function closeOverflowPerkIcons()
     end
     S.overflowPerkIcons = {}
     S.overflowPerkRoot = nil
+    S.perkRowCount = 0
     if S.perkIconLayer then pcall(function() S.perkIconLayer:closeTree() end) end
     S.perkIconLayer, S.perkIconLayerRoot = nil, nil
 end
 local function hideOverflowPerkIcons()
     if S.cherryChargeSquare then pcall(function() S.cherryChargeSquare:SetAlpha(0, 0) end) end
     for _, slot in ipairs(S.overflowPerkIcons or {}) do
-        local widget = slot.root or slot
-        pcall(function() widget:SetAlpha(0, 0) end)
+
+        if not slot.hidden then
+            local widget = slot.root or slot
+            pcall(function() widget:SetAlpha(0, 0) end)
+            slot.hidden = true
+            slot.layoutKey = nil
+        end
     end
 end
 local function overflowPerkIconValue(item, ctrl)
@@ -785,34 +804,74 @@ for _, ref in ipairs(NATIVE_HUD_PERKS) do
     if hashed ~= nil then NATIVE_HUD_KEY[hashed] = ref; NATIVE_HUD_KEY[tostring(hashed)] = ref end
 end
 S.nativeHudKey = NATIVE_HUD_KEY
+
+local HUDMSG = { last = 19 * 4096, eternal = 152 }
 local function collectHudPages()
     local frontend = g(rawget(_G, "Engine"), "InFrontend")
     local okFront, inFront = false, nil
     if type(frontend) == "function" then okFront, inFront = pcall(frontend) end
-    if not okFront or inFront ~= false then S.hudPages = nil; S.nativeEternalOwned = nil; return end
+    if not okFront or inFront ~= false then S.hudPages = nil; S.hudData = nil; S.nativeEternalOwned = nil; return end
     local get = g(rawget(_G, "Game"), "getomnvar")
     if type(get) ~= "function" then return end
     local ok, v = pcall(get, 0, "ui_br_objective_param")
     v = ok and tonumber(v) or nil
     if not v or v < 0 then return end
-    S.hudPages = S.hudPages or {}
-    S.hudPages[math.floor(v / 4096)] = v % 4096
+
+
+    if v < HUDMSG.last then
+        S.hudData = S.hudData or {}
+        S.hudData[math.floor(v / 256)] = v % 256
+    else
+        S.hudPages = S.hudPages or {}
+        S.hudPages[math.floor(v / 4096)] = v % 4096
+    end
+end
+
+
+function HUDMSG.bit(data, base, index)
+    local bits = data[base + math.floor(index / 8)] or 0
+    return math.floor(bits / 2 ^ (index % 8)) % 2 == 1
+end
+do
+
+    local data = {}
+    for i = 0, 299 do
+        local page, bit = math.floor(i / 8), 2 ^ (i % 8)
+        if i % 3 == 0 then data[page] = (data[page] or 0) + bit end
+        if i % 7 == 0 then data[HUDMSG.eternal + page] = (data[HUDMSG.eternal + page] or 0) + bit end
+    end
+    for key, bits in pairs(data) do assert(key * 256 + bits < HUDMSG.last and bits < 256, "perk message fits") end
+    for i = 0, 299 do
+        assert(HUDMSG.bit(data, 0, i) == (i % 3 == 0) and HUDMSG.bit(data, HUDMSG.eternal, i) == (i % 7 == 0), "perk bits round trip " .. i)
+    end
+    assert((HUDMSG.eternal + 151) * 256 + 255 < HUDMSG.last, "1216 perks fit")
 end
 local function decodeHudPages()
-    local pages = S.hudPages
-    if not pages then return nil end
-    local function has(base, index)
-        local bits = pages[base + math.floor(index / 12)] or 0
-        return math.floor(bits / 2 ^ (index % 12)) % 2 == 1
-    end
+    local data = S.hudData
+    if not data then return nil end
     local owned, eternal = {}, {}
     local function check(ref, index)
-        if has(0, index) then owned[ref] = true end
-        if has(12, index) then eternal[ref] = true end
+        if HUDMSG.bit(data, 0, index) then owned[ref] = true end
+        if HUDMSG.bit(data, HUDMSG.eternal, index) then eternal[ref] = true end
     end
     for i, ref in ipairs(NATIVE_HUD_PERKS) do check(ref, i - 1) end
     for _, c in ipairs(CUSTOM) do check(c.ref, 14 + rankOf(c)) end
     return owned, eternal
+end
+
+local function readChargeOmnvars()
+    local get = g(rawget(_G, "Game"), "getomnvar")
+    if type(get) ~= "function" then return end
+    local ok, charge = pcall(get, 0, "ui_br_assassination_target")
+    charge = math.max(ok and tonumber(charge) or 0, 0)
+    local function pct(step) return math.floor(step * 100 / 11 + 0.5) end
+    S.cherryChargePercent = pct(math.floor(charge / 144))
+    S.hunterChargePercent = pct(math.floor(charge / 12) % 12)
+    S.widowChargePercent = pct(charge % 12)
+    local okCooldown, cooldown = pcall(get, 0, "ui_br_objective_index")
+    cooldown = math.max(0, math.min(224, okCooldown and tonumber(cooldown) or 224))
+    S.bananaChargePercent = math.floor(math.floor(cooldown / 15) * 100 / 14 + 0.5)
+    S.wolfChargePercent = math.floor((cooldown % 15) * 100 / 14 + 0.5)
 end
 local function stockHudOmnvarSnapshot()
     local owned, eternal = decodeHudPages()
@@ -829,18 +888,7 @@ local function stockHudOmnvarSnapshot()
         if owned[c.ref] and not placed[c.ref] then order[#order + 1] = c.ref; placed[c.ref] = true end
     end
     S.omnvarPerkOrder = order
-    local get = g(rawget(_G, "Game"), "getomnvar")
-    local ok, charge = false, nil
-    if type(get) == "function" then ok, charge = pcall(get, 0, "ui_br_assassination_target") end
-    charge = math.max(ok and tonumber(charge) or 0, 0)
-    local function pct(step) return math.floor(step * 100 / 11 + 0.5) end
-    S.cherryChargePercent = pct(math.floor(charge / 144))
-    S.hunterChargePercent = pct(math.floor(charge / 12) % 12)
-    S.widowChargePercent = pct(charge % 12)
-    local okCooldown, cooldown = pcall(get, 0, "ui_br_objective_index")
-    cooldown = math.max(0, math.min(224, okCooldown and tonumber(cooldown) or 224))
-    S.bananaChargePercent = math.floor(math.floor(cooldown / 15) * 100 / 14 + 0.5)
-    S.wolfChargePercent = math.floor((cooldown % 15) * 100 / 14 + 0.5)
+    readChargeOmnvars()
     return "v1:" .. table.concat(order, ",")
 end
 local function localPlayerPerkSnapshot()
@@ -874,8 +922,19 @@ local function localPlayerPerkSnapshot()
     S.cherryChargePercent = tonumber(charge) or 100
     payload = chargePayload or payload
     local owned, eternal = payload:match("^(.-);eternal:(.*)$")
+
+
+    if not owned then
+        local fromOmnvars = stockHudOmnvarSnapshot()
+        if fromOmnvars then return fromOmnvars end
+        payload = payload:match("^(.*),[^,]*$") or payload
+    end
     S.eternalPerkRefs = {}
     for ref in (eternal or ""):gmatch("[^,]+") do S.eternalPerkRefs[ref] = true end
+
+    local _, bitsEternal = decodeHudPages()
+    for ref in pairs(bitsEternal or {}) do S.eternalPerkRefs[ref] = true end
+    if not banana then readChargeOmnvars() end
     local result = "v1:" .. (owned or payload)
     do end
     return result
@@ -1271,9 +1330,25 @@ local CUSTOM_PERK_ROW_LIMIT = 20
 local STOCK_HUD_NATIVE_PERK_LIMIT = 16
 local DEBUG_PERK_HUD_AT_TOP = false
 local CUSTOM_PERK_ROW_VERTICAL_SHIFT = 6
-local CUSTOM_PERK_ROW_SPACING = 30
+local CUSTOM_PERK_ROW_SPACING = 34
 local CHARGE_BAR_REFS = { specialty_banana_colada = true, specialty_blood_wolf_bite = true,
-    specialty_killstreak_kool_aid = true, specialty_samurais_sake = true }
+    specialty_killstreak_kool_aid = true, specialty_samurais_sake = true, specialty_twin_spirit = true }
+
+local CHARGE_FILL = {
+
+
+    specialty_blood_wolf_bite = { full = "ui_icon_perks_blood_wolf_bite", vTop = 32 / 256, vBottom = 195 / 256,
+        fullRGB = 0x8fd8ff,
+        charge = function() return S.wolfChargePercent or 100 end },
+
+    specialty_banana_colada = { full = "ui_icon_perks_zm_banana_colada", vTop = 9 / 256, vBottom = 243 / 256, emptyClear = true,
+        charge = function() return S.bananaChargePercent or 100 end },
+
+
+    specialty_twin_spirit = { full = "ui_icon_perks_twin_shot", uLeft = 27 / 256, uRight = 234 / 256,
+        emptyRGB = 0xffffff, fullRGB = 0xd3b633,
+        charge = function() return S.hudPages and S.hudPages[20] or 0 end },
+}
 local function appendPerkRows(rows, items, firstRow, maxColumns)
     local index = 1
     local row = firstRow
@@ -1298,10 +1373,12 @@ local function buildFullPerkRows(refs)
         local key = customPerk and customPerk.ref or tostring(ref)
         if not seen[key] then
             seen[key] = true
+
             local item = stockHudPerkItemByRef(ref)
-            if item.icon == nil then return nil end
-            local destination = customPerk and custom or native
-            destination[#destination + 1] = item
+            if item.icon ~= nil then
+                local destination = customPerk and custom or native
+                destination[#destination + 1] = item
+            end
         end
     end
     local combined = {}
@@ -1309,14 +1386,16 @@ local function buildFullPerkRows(refs)
     for _, item in ipairs(custom) do combined[#combined + 1] = item end
     local rows = {}
     local bottom, upper = {}, {}
-    if #combined <= CUSTOM_PERK_ROW_LIMIT then
+
+    local limit = #combined > 40 and math.ceil(CUSTOM_PERK_ROW_LIMIT * math.sqrt(#combined / 40)) or CUSTOM_PERK_ROW_LIMIT
+    if #combined <= limit then
         bottom = combined
     else
         local charged = {}
         for _, item in ipairs(combined) do
             if CHARGE_BAR_REFS[tostring(item.ref)] then
                 charged[#charged + 1] = item
-            elseif #bottom < CUSTOM_PERK_ROW_LIMIT then
+            elseif #bottom < limit then
                 bottom[#bottom + 1] = item
             else
                 upper[#upper + 1] = item
@@ -1324,8 +1403,8 @@ local function buildFullPerkRows(refs)
         end
         for _, item in ipairs(charged) do upper[#upper + 1] = item end
     end
-    appendPerkRows(rows, bottom, 0, CUSTOM_PERK_ROW_LIMIT)
-    appendPerkRows(rows, upper, 1, CUSTOM_PERK_ROW_LIMIT)
+    appendPerkRows(rows, bottom, 0, limit)
+    appendPerkRows(rows, upper, 1, limit)
     return rows, #combined
 end
 local function buildOverflowRows(items)
@@ -1431,11 +1510,37 @@ local function hudPerkMaterial(item, pack)
     end
     return iconKey, material
 end
+
+local function eternalFrame()
+    local selected
+    local frameStyle = tonumber(readDebugDvar("bo7_cp_eternal_frame_style")) or 0
+    for _, entry in ipairs(rawget(_G, "BO7EternalFramePacks") or {}) do
+        if entry.id == frameStyle then selected = entry; break end
+    end
+    local image = selected and selected.material or "ui_icon_eternalperk"
+    if S.eternalFrameImage ~= image then
+        S.eternalFrameImage = image
+        S.eternalFrameMaterial = nil
+    end
+    if S.eternalFrameMaterial == nil then
+        local register = rawget(_G, "RegisterMaterial")
+        local hashAsset = rawget(_G, "xhashasset") or g(rawget(_G, "CLUA"), "PushXHashAsset")
+        if type(register) == "function" and type(hashAsset) == "function" then
+            local ok, material = pcall(function() return register(hashAsset(image)) end)
+            if ok and material then S.eternalFrameMaterial = material end
+        end
+    end
+    return S.eternalFrameMaterial, selected
+end
 BO7PerkHotbar = BO7PerkHotbar or {}
+
+
 BO7PerkHotbar.list = function()
     local refs = stockHudAllPerkRefs()
     if not refs then return nil end
     local pack = readDebugDvar("kr_perk_icons") or ""
+    local observed = nativeEternalHudRefs()
+    local kept = {}
     local out, seen = {}, {}
     for _, ref in ipairs(refs) do
         local custom = byRef[ref] or byRef[tostring(ref)]
@@ -1443,9 +1548,19 @@ BO7PerkHotbar.list = function()
         if not seen[key] then
             seen[key] = true
             local iconKey, material = hudPerkMaterial(stockHudPerkItemByRef(ref), pack)
-            if material then out[#out + 1] = { ref = key, key = iconKey, material = material } end
+            local refKey = NATIVE_HUD_KEY[ref] or NATIVE_HUD_KEY[tostring(ref)] or tostring(ref)
+
+            local eternal = observed[refKey] == true or (S.hotbarEternal and S.hotbarEternal[refKey] == true) or
+                (S.eternalPerkRefs and (S.eternalPerkRefs[refKey] == true or S.eternalPerkRefs[key] == true or S.eternalPerkRefs[tostring(ref)] == true))
+            if eternal then kept[refKey] = true end
+            if material then out[#out + 1] = { ref = key, key = iconKey, material = material, eternal = eternal or nil } end
         end
     end
+    S.hotbarEternal = kept
+    local frameMaterial, source = eternalFrame()
+    source = source or { width = 320, height = 308, centerX = 156, centerY = 156, referenceSize = 256 }
+    BO7PerkHotbar.eternalFrame = frameMaterial and { material = frameMaterial, width = source.width, height = source.height,
+        centerX = source.centerX, centerY = source.centerY, referenceSize = source.referenceSize, scale = source.scale or 1.10 } or nil
     return out
 end
 local function renderStockHudPerkIcons(root, rows, total)
@@ -1457,69 +1572,59 @@ local function renderStockHudPerkIcons(root, rows, total)
         S.stockHudPerkMaterials = {}
         do end
     end
-    local scale = 1.5 * math.max(0.82, 1 - math.max(0, total - CUSTOM_PERK_ROW_LIMIT) * 0.004)
+    local scale = 1.5 * math.max(0.82, 1 - math.max(0, math.min(total, 40) - CUSTOM_PERK_ROW_LIMIT) * 0.004)
+
+    if total > 40 then scale = scale * CUSTOM_PERK_ROW_LIMIT / math.ceil(CUSTOM_PERK_ROW_LIMIT * math.sqrt(total / 40)) end
+
+    S.perkRowCount = 0
+    for _, row in ipairs(rows) do S.perkRowCount = math.max(S.perkRowCount, (row.row or 0) + 1) end
+    S.perkIconScale = scale
     local materials = {}
-    local selectedEternalFrame
-    local frameStyle = tonumber(readDebugDvar("bo7_cp_eternal_frame_style")) or 0
-    for _, entry in ipairs(rawget(_G, "BO7EternalFramePacks") or {}) do
-        if entry.id == frameStyle then selectedEternalFrame = entry; break end
-    end
-    local eternalImage = selectedEternalFrame and selectedEternalFrame.material or "ui_icon_eternalperk"
-    if S.eternalFrameImage ~= eternalImage then
-        S.eternalFrameImage = eternalImage
-        S.eternalFrameMaterial = nil
-    end
-    local eternalMaterial = S.eternalFrameMaterial
-    if eternalMaterial == nil then
-        local register = rawget(_G, "RegisterMaterial")
-        local hashAsset = rawget(_G, "xhashasset") or g(rawget(_G, "CLUA"), "PushXHashAsset")
-        if type(register) == "function" and type(hashAsset) == "function" then
-            local ok, material = pcall(function() return register(hashAsset(eternalImage)) end)
-            if ok and material then S.eternalFrameMaterial = material; eternalMaterial = material end
-        end
-    end
+    local eternalMaterial, selectedEternalFrame = eternalFrame()
     for ordinal, row in ipairs(rows) do
         local iconKey, material = hudPerkMaterial(row.item, pack)
         if not material then return false end
         materials[ordinal] = { key = iconKey, value = material }
     end
     local okRender, renderError = pcall(function()
+
+        local function part(slot, under)
+            local e = LUI.UIImage.new()
+            e:SetHandleMouse(false)
+            e:SetAlpha(0, 0)
+            if under then e:addElementBefore(slot.image) else slot.root:addElement(e) end
+            return e
+        end
         for ordinal, row in ipairs(rows) do
             local slot = icons[ordinal]
             local isNew = slot == nil
+
+
             if isNew then
                 local frame = LUI.UIElement.new()
                 frame:SetHandleMouse(false)
                 local image = LUI.UIImage.new()
                 image:SetHandleMouse(false)
-                local border = LUI.UIImage.new()
-                border:SetHandleMouse(false)
-                border:SetAlpha(0, 0)
-                local chargeBackground = LUI.UIImage.new()
-                chargeBackground:SetHandleMouse(false)
-                chargeBackground:SetAlpha(0, 0)
-                frame:addElement(chargeBackground)
-                local widowBackground = LUI.UIImage.new()
-                widowBackground:SetHandleMouse(false)
-                widowBackground:SetAlpha(0, 0)
-                frame:addElement(widowBackground)
-                local blazeFlame = LUI.UIImage.new()
-                blazeFlame:SetHandleMouse(false)
-                blazeFlame:SetAlpha(0, 0)
-                frame:addElement(blazeFlame)
                 frame:addElement(image)
-                frame:addElement(border)
-                local bowstring = {}
-                for i = 1, 2 do
-                    local line = LUI.UIImage.new()
-                    line:SetHandleMouse(false)
-                    line:SetRGB(0xffffff)
-                    line:SetAlpha(0, 0)
-                    frame:addElement(line)
-                    bowstring[i] = line
-                end
-                slot = { root = frame, image = image, eternalBorder = border, chargeBackground = chargeBackground, bowstring = bowstring, widowBackground = widowBackground, blazeFlame = blazeFlame }
+                slot = { root = frame, image = image }
             end
+            local refName = row.item and tostring(row.item.ref) or ""
+            local ref = row.item and row.item.ref
+            local refKey = ref and (NATIVE_HUD_KEY[ref] or NATIVE_HUD_KEY[tostring(ref)] or tostring(ref))
+
+
+            local customDef = ref and (byRef[ref] or byRef[tostring(ref)])
+            local eternal = refKey and (nativeEternal[refKey] == true or
+                (S.eternalPerkRefs and (S.eternalPerkRefs[refKey] == true or S.eternalPerkRefs[tostring(ref)] == true or
+                    (customDef and S.eternalPerkRefs[customDef.ref] == true)))) or false
+
+            local animated = CHARGE_FILL[refName] ~= nil or refName == "specialty_electric_cherry" or refName == "specialty_y_mod"
+                or refName == "specialty_blaze_phase" or refName == "specialty_hunters_mark"
+                or refName == "specialty_killstreak_kool_aid" or refName == "specialty_samurais_sake"
+            local layoutKey = table.concat({ tostring(materials[ordinal].key), scale, row.row, row.column, row.rowCount,
+                tostring(eternal), tostring(eternalMaterial), tostring(selectedEternalFrame and selectedEternalFrame.id) }, "|")
+            if animated or slot.layoutKey ~= layoutKey or slot.layer ~= S.perkIconLayer or S.perkIconLayer == nil then
+            slot.layoutKey = layoutKey
             local icon = slot.image
             if icon._bo7PerkIconKey ~= materials[ordinal].key then
                 icon:setImage(materials[ordinal].value, 0)
@@ -1531,6 +1636,8 @@ local function renderStockHudPerkIcons(root, rows, total)
             )
             local isCherry = row.item and tostring(row.item.ref) == "specialty_electric_cherry"
             local isWidow = row.item and tostring(row.item.ref) == "specialty_y_mod"
+            if isWidow and not slot.widowBackground then slot.widowBackground = part(slot, true) end
+            if isCherry and not slot.chargeBackground then slot.chargeBackground = part(slot, true) end
             if slot.widowBackground then
                 local background = slot.widowBackground
                 if isWidow then
@@ -1547,6 +1654,7 @@ local function renderStockHudPerkIcons(root, rows, total)
             end
             local isBlaze = row.item and tostring(row.item.ref) == "specialty_blaze_phase"
             local isRoo = false
+            if isBlaze and not slot.blazeFlame then slot.blazeFlame = part(slot, true) end
             if slot.blazeFlame then
                 local flame = slot.blazeFlame
                 local charge = 0
@@ -1572,6 +1680,10 @@ local function renderStockHudPerkIcons(root, rows, total)
                 end
             end
             local isHunter = row.item and tostring(row.item.ref) == "specialty_hunters_mark"
+            if isHunter and not slot.bowstring then
+                slot.bowstring = { part(slot), part(slot) }
+                for _, line in ipairs(slot.bowstring) do line:SetRGB(0xffffff) end
+            end
             if slot.bowstring then
                 local size = 30 * scale
                 local charge = math.max(0, math.min(100, S.hunterChargePercent or 100)) / 100
@@ -1593,40 +1705,85 @@ local function renderStockHudPerkIcons(root, rows, total)
             end
             local background = slot.chargeBackground
             if background then
-                local right = 31 * scale - 3
-                background:SetAnchorsAndPosition(0, 1, 0, 1, right - 30, right, 3, 33)
+
+                local right = 29 * scale
+                background:SetAnchorsAndPosition(0, 1, 0, 1, right - 20 * scale, right, 2 * scale, 22 * scale)
                 local charge = math.max(0, math.min(100, S.cherryChargePercent or 100)) / 100
                 background:SetRGB(math.floor((1 - charge) * 255) * 65536 + math.floor(charge * 255) * 256)
                 background:SetAlpha(isCherry and 1 or 0, 0)
             end
             local cooldownRef = row.item and tostring(row.item.ref)
             local cooldownPercent
-            if cooldownRef == "specialty_banana_colada" then cooldownPercent = S.bananaChargePercent or 100 end
-            if cooldownRef == "specialty_blood_wolf_bite" then cooldownPercent = S.wolfChargePercent or 100 end
+
+
             if cooldownRef == "specialty_killstreak_kool_aid" then
                 local page = (S.hudPages and S.hudPages[24]) or 0
-                cooldownPercent = (math.floor(page / 12) % 2 == 0) and math.floor(page / 24) * 2 or 0
+                if math.floor(page / 12) % 2 == 0 then S.kkaCharge = math.floor(page / 24) * 2 end
+                cooldownPercent = S.kkaCharge or 0
+            end
+
+
+            local fillDef = CHARGE_FILL[cooldownRef or ""]
+            if fillDef and not slot.fillBack then
+                slot.fillBack = part(slot, true)
+                slot.fillFront = part(slot, true)
+            end
+            if slot.fillBack and slot.fillFront then
+                local fillMaterial
+                if fillDef then
+                    S.chargeFillMaterials = S.chargeFillMaterials or {}
+                    fillMaterial = S.chargeFillMaterials[fillDef.full]
+                    if not fillMaterial then
+                        local hash = rawget(_G, "xhashasset") or g(rawget(_G, "CLUA"), "PushXHashAsset")
+                        if type(hash) == "function" then fillMaterial = RegisterMaterial(hash(fillDef.full)) end
+                        S.chargeFillMaterials[fillDef.full] = fillMaterial
+                    end
+                end
+                local show = fillMaterial ~= nil
+                local fill = show and math.max(0, math.min(100, fillDef.charge() or 0)) / 100 or 0
+                if show then
+                    slot.fillBack:setImage(fillMaterial, 0)
+
+                    slot.fillBack:SetRGB(fillDef.emptyRGB or 0x000000)
+                    slot.fillBack:SetAnchorsAndPosition(0, 1, 0, 1, scale, 31 * scale, 0, 30 * scale)
+                    slot.fillFront:setImage(fillMaterial, 0)
+                    slot.fillFront:SetRGB(fillDef.fullRGB or 0xffffff)
+
+                    if fillDef.uLeft then
+                        local u = fillDef.uLeft + fill * (fillDef.uRight - fillDef.uLeft)
+                        slot.fillFront:SetAnchorsAndPosition(0, 1, 0, 1, scale, scale + u * 30 * scale, 0, 30 * scale)
+                        slot.fillFront:SetUMax(u, 0)
+                        slot.fillFront:SetVMin(0, 0)
+                    else
+                        slot.fillFront:SetUMax(1, 0)
+                        local v = fillDef.vBottom - fill * (fillDef.vBottom - fillDef.vTop)
+                        slot.fillFront:SetAnchorsAndPosition(0, 1, 0, 1, scale, 31 * scale, v * 30 * scale, 30 * scale)
+                        slot.fillFront:SetVMin(v, 0)
+                    end
+                end
+                slot.fillBack:SetAlpha(show and not fillDef.emptyClear and 1 or 0, 0)
+                slot.fillFront:SetAlpha(show and fill > 0 and 1 or 0, 0)
             end
             if cooldownRef == "specialty_samurais_sake" then cooldownPercent = (S.hudPages and S.hudPages[23]) or 0 end
-            if not slot.cooldownTrack then
-                slot.cooldownTrack=LUI.UIImage.new();slot.cooldownFill=LUI.UIImage.new()
-                for _,bar in ipairs({slot.cooldownTrack,slot.cooldownFill})do
-                    bar:SetHandleMouse(false);slot.root:addElement(bar)
-                end
+            if cooldownPercent and not slot.cooldownTrack then
+                slot.cooldownTrack = part(slot)
+                slot.cooldownFill = part(slot)
             end
-            local progress=math.max(0,math.min(100,cooldownPercent or 0))/100
-            slot.cooldownTrack:SetAnchorsAndPosition(0,1,0,1,0,30*scale,-5*scale,-1*scale)
-            slot.cooldownTrack:SetRGB(0x101018)
-            slot.cooldownFill:SetAnchorsAndPosition(0,1,0,1,scale,(1+28*progress)*scale,-4*scale,-2*scale)
-            slot.cooldownFill:SetRGB(0x50c8ff)
-            slot.cooldownTrack:SetAlpha(cooldownPercent and 0.9 or 0,0)
-            slot.cooldownFill:SetAlpha(cooldownPercent and progress>0 and 1 or 0,0)
-            local ref = row.item and row.item.ref
-            local refKey = ref and (NATIVE_HUD_KEY[ref] or NATIVE_HUD_KEY[tostring(ref)] or tostring(ref))
-            local eternal = refKey and (nativeEternal[refKey] == true or
-                (S.eternalPerkRefs and (S.eternalPerkRefs[refKey] == true or S.eternalPerkRefs[tostring(ref)] == true)))
+            if slot.cooldownTrack then
+                local progress=math.max(0,math.min(100,cooldownPercent or 0))/100
+                slot.cooldownTrack:SetAnchorsAndPosition(0,1,0,1,0,30*scale,-5*scale,-1*scale)
+                slot.cooldownTrack:SetRGB(0x101018)
+                slot.cooldownFill:SetAnchorsAndPosition(0,1,0,1,scale,(1+28*progress)*scale,-4*scale,-2*scale)
+                slot.cooldownFill:SetRGB(0x50c8ff)
+                slot.cooldownTrack:SetAlpha(cooldownPercent and 0.9 or 0,0)
+                slot.cooldownFill:SetAlpha(cooldownPercent and progress>0 and 1 or 0,0)
+            end
+            if eternal and eternalMaterial and not slot.eternalBorder then slot.eternalBorder = part(slot) end
             if slot.eternalBorder then
-                if eternalMaterial then slot.eternalBorder:setImage(eternalMaterial, 0) end
+                if eternalMaterial and slot.eternalBorderMaterial ~= eternalMaterial then
+                    slot.eternalBorder:setImage(eternalMaterial, 0)
+                    slot.eternalBorderMaterial = eternalMaterial
+                end
                 local iconSize = 30 * scale
                 local frameScale = 1.10
                 local source = selectedEternalFrame or {width = 320, height = 308, centerX = 156, centerY = 156, referenceSize = 256}
@@ -1671,10 +1828,17 @@ local function renderStockHudPerkIcons(root, rows, total)
                 end
                 layer:addElement(slot.root)
             end
+            slot.layer = layer
+            end
+            slot.hidden = false
             if isNew then icons[ordinal] = slot end
         end
         for ordinal = #rows + 1, #icons do
-            icons[ordinal].root:SetAlpha(0, 0)
+            if not icons[ordinal].hidden then
+                icons[ordinal].root:SetAlpha(0, 0)
+                icons[ordinal].hidden = true
+                icons[ordinal].layoutKey = nil
+            end
         end
     end)
     if not okRender then
@@ -1687,21 +1851,128 @@ local function renderStockHudPerkIcons(root, rows, total)
     return true
 end
 local function pauseMenuIsOpen()
-    local cod = rawget(_G, "CoD")
-    local getPauseMenu = g(cod, "GetPauseMenuFromCurrentContext")
     local flow = g(rawget(_G, "LUI"), "FlowManager")
     local isInStack = g(flow, "IsInStack")
-    if type(getPauseMenu) ~= "function" or type(isInStack) ~= "function" then
-        if not S.stockHudPauseCheckUnavailableLogged then
-            S.stockHudPauseCheckUnavailableLogged = true
-            do end
-        end
-        return false
+    if type(isInStack) ~= "function" then return false end
+
+    for _, name in ipairs({ "ZMArsenalMenu", "zmarsenalmenu" }) do
+        local ok, open = pcall(isInStack, name)
+        if ok and open == true then return true end
     end
+    local getPauseMenu = g(rawget(_G, "CoD"), "GetPauseMenuFromCurrentContext")
+    if type(getPauseMenu) ~= "function" then return false end
     local okMenu, menu = pcall(getPauseMenu)
     if not okMenu or menu == nil then return false end
     local okOpen, isOpen = pcall(isInStack, menu)
     return okOpen and isOpen == true
+end
+
+local POWERUP_TIMER_IDS = { "scriptedwidgetpoweruptimerscontainer0", "scriptedwidgetpoweruptimerscontainer1" }
+local POWERUP_TIMER_GAP = -20
+
+local function ef(e, k)
+    local ok, v = pcall(function() return e[k] end)
+    if ok and v ~= nil then return v end
+    local hv = hk(k)
+    if hv ~= nil then ok, v = pcall(function() return e[hv] end); if ok then return v end end
+end
+local function childList(el)
+    local out = {}
+    local okFirst, c = pcall(function() return el:getFirstChild() end)
+    while okFirst and c ~= nil and #out < 200 do
+        out[#out + 1] = c
+        local okNext, nextC = pcall(function() return c:getNextSibling() end)
+        if not okNext then break end
+        c = nextC
+    end
+    return out
+end
+local function findWidgetById(el, id, hid, depth)
+    if el == nil or depth > 12 then return nil end
+    for _, c in ipairs(childList(el)) do
+        local cid = ef(c, "id")
+        if cid == id or cid == hid then return c end
+        local hit = findWidgetById(c, id, hid, depth + 1)
+        if hit then return hit end
+    end
+end
+local function isInside(e, ancestor)
+    local n = 0
+    while e ~= nil and n < 20 do
+        local ok, p = pcall(function() return e:getParent() end)
+        if not ok then return false end
+        if p == ancestor then return true end
+        e, n = p, n + 1
+    end
+    return false
+end
+
+local function powerupWrap(el)
+    local w = ef(el, "bo7cpTimerWrap")
+    if not (w and isInside(w, el)) then
+        local kids = childList(el)
+        w = LUI.UIElement.new()
+        w.id = "bo7cptimerwrap"
+        w:SetAnchorsAndPosition(0, 0, 0, 0, 0, 0, 0, 0)
+        for _, c in ipairs(kids) do
+            if not pcall(function() c:RemoveFromParent() end) then pcall(function() el:RemoveElement(c) end) end
+            w:addElement(c)
+        end
+        el:addElement(w)
+        el.bo7cpTimerWrap = w
+        w.bo7cpDy = 0
+    end
+
+
+    local okP, parent = pcall(function() return w:getParent() end)
+    if okP and parent == el then
+        for _, c in ipairs(childList(el)) do
+            if c ~= w and ef(c, "id") ~= "vegahudwrap" then
+                if not pcall(function() c:RemoveFromParent() end) then pcall(function() el:RemoveElement(c) end) end
+                w:addElement(c)
+            end
+        end
+    end
+    return w
+end
+local function movePowerupTimers()
+    local rows = S.perkRowCount or 0
+    local dy = rows > 1 and -math.floor((rows - 1) * CUSTOM_PERK_ROW_SPACING * (S.perkIconScale or 1.5) + POWERUP_TIMER_GAP + 0.5) or 0
+
+
+    S.powerupEls = S.powerupEls or {}
+    S.powerupSearchWait = (S.powerupSearchWait or 0) - 1
+    local containers
+    for i, id in ipairs(POWERUP_TIMER_IDS) do
+        local el = S.powerupEls[i]
+        if el ~= nil then
+            local okP, p = pcall(function() return el:getParent() end)
+            if not (okP and p ~= nil) then el = nil; S.powerupEls[i] = nil end
+        end
+        if el == nil and S.powerupSearchWait <= 0 then
+            if containers == nil then
+                containers = {}
+                pcall(function()
+                    local layer = LUI.ScriptedWidgetLayer.GetInstance(nil, 0)
+                    for _, k in ipairs({ "ScriptedWidgetContainer", "ScriptedWidgetUnderHudContainer" }) do
+                        if layer and layer[k] then containers[#containers + 1] = layer[k] end
+                    end
+                end)
+            end
+            local hid = hk(id)
+            for _, c in ipairs(containers) do el = el or findWidgetById(c, id, hid, 0) end
+            S.powerupEls[i] = el
+        end
+        if el then
+            local okW, w = pcall(powerupWrap, el)
+            if okW and w and ef(w, "bo7cpDy") ~= dy then
+                pcall(function() w:SetAnchorsAndPosition(0, 0, 0, 0, 0, 0, dy, dy) end)
+                w.bo7cpDy = dy
+            end
+        end
+    end
+
+    if containers ~= nil then S.powerupSearchWait = S.powerupEls[1] and 300 or 30 end
 end
 local function updateStockHudPerkOverflow()
     if perkHotbarActive() then
@@ -1731,6 +2002,12 @@ local function updateStockHudPerkOverflow()
         hideOverflowPerkIcons()
         return
     end
+
+
+    if rawget(_G, "ChaosHideHud") == true then
+        hideOverflowPerkIcons()
+        return
+    end
     local root = stockHudRoot()
     if not root then
         if not S.stockHudRootMissingLogged then
@@ -1747,10 +2024,17 @@ local function updateStockHudPerkOverflow()
         S.overflowPerkRoot = root
         S.overflowPerkIcons = {}
     end
+
+
+    local nativeContainer = findNativePerkContainer(root)
+    if nativeContainer and ef(nativeContainer, "_widgetVisible") == false
+        and not (type(hudEditor) == "table" and hudEditor.editing) then
+        hideOverflowPerkIcons()
+        return
+    end
     local allRefs = stockHudAllPerkRefs()
     if allRefs then
         local nativeVisibilityHidden = false
-        local nativeContainer = findNativePerkContainer(root)
         local fullRows, total = buildFullPerkRows(allRefs)
         if not fullRows then
             if not S.stockHudFullIconDataMissingLogged then
@@ -1859,6 +2143,8 @@ local function updateStockHudPerkOverflow()
 end
 local VITALITY_REF = "specialty_vitality"
 local VITALITY_REF_HASH = hk(VITALITY_REF)
+
+local VITALITY_HIDDEN = true
 local VITALITY_AUGMENTS = {
     major = {
         { name = "Rapid Recovery", description = "Doubles healing while crouched." },
@@ -1884,7 +2170,6 @@ local BANDOLIER_AUGMENTS = {
         { name = "Deep Pockets", description = "Increases the extra reserve ammo from 50% to 100%." },
     },
     minor = {
-        { name = "Restock", description = "At the end of every round, your weapons are refilled to the extended maximum." },
         { name = "Magazine Mule", description = "Killing a zombie has a 5% chance to refill the magazine of your held weapon." },
     },
 }
@@ -1990,7 +2275,7 @@ local ELECTRIC_CHERRY_AUGMENTS = {
     },
     minor = {
         { name = "Quick Charge", description = "Cooldown time reduced by 50%." },
-        { name = "Muscle Milk", description = "Melee hits on zombies also set off the electric shock (same cooldown)." },
+        { name = "Pop Shocks", description = "Melee hits on zombies also set off the electric shock (same cooldown)." },
         { name = "High Voltage", description = "The electric shock deals 5% more damage." },
         { name = "Long Fuse", description = "The stun lasts 4 seconds instead of 2." },
     },
@@ -2053,7 +2338,7 @@ local BANANA_COLADA_REF_HASH = hk(BANANA_COLADA_REF)
 local BANANA_COLADA_AUGMENTS = {
     major = {
         { name = "Slick Slide", description = "Slides are 15% faster and go 50% further." },
-        { name = "Peel Out", description = "Sliding into zombies knocks them over." },
+        { name = "Peel Out", description = "Sliding into zombies kills them." },
         { name = "Toxic Spill", description = "Slipped zombies are poisoned for 5 seconds." },
     },
     minor = {
@@ -2162,8 +2447,8 @@ local KILLSTREAK_KOOL_AID_AUGMENTS = {
     minor = {
         { name = "Refill", description = "Needs 120 kills instead of 150." },
         { name = "Brain Freeze", description = "Critical kills count double." },
-        { name = "Sugar Rush", description = "Earning a killstreak refills your ammo." },
-        { name = "Tall Glass", description = "Earning a killstreak gives 1000 Essence." },
+        { name = "Sugar Rush", description = "Earning a killstreak has a 25% chance to refill your ammo." },
+        { name = "Tall Glass", description = "Earning a killstreak gives 100 Essence." },
     },
 }
 local WHOS_WHO_REF = "specialty_whos_who"
@@ -2174,6 +2459,20 @@ local WHOS_WHO_AUGMENTS = {
     },
     minor = {
         { name = "Extra Time", description = "1.5x as long to revive your clone (90 seconds)." },
+    },
+}
+local TWIN_SPIRIT_REF = "specialty_twin_spirit"
+local TWIN_SPIRIT_AUGMENTS = {
+    major = {
+        { name = "Kindred Spirit", description = "The wisp never leaves, but its copies deal 50% damage." },
+        { name = "Split Shot", description = "The wisp shoots the nearest other zombie instead of copying your target." },
+        { name = "Spirit Bomb", description = "When the wisp's time runs out it bursts, hurting zombies within 300 units of you." },
+    },
+    minor = {
+        { name = "Quick Summon", description = "30% fewer kills to summon the wisp." },
+        { name = "Lingering Spirit", description = "The wisp stays 50% longer." },
+        { name = "Soul Feast", description = "Each kill the wisp makes adds 1 second to its time." },
+        { name = "Recycled Rounds", description = "Each kill the wisp makes puts a bullet back in your magazine." },
     },
 }
 local AUG_PERKS = {
@@ -2195,6 +2494,8 @@ local AUG_PERKS = {
       selection = augSelection("BO7KillstreakKoolAidAugmentSelection"), pickDvar = "bo7_cp_killstreak_kool_aid_pick", syncBase = 20000, ackDvar = "bo7_cp_killstreak_kool_aid_pick_ack", minorLootOffset = 10, lootBase = 2147481220 },
     { key = "whos_who", label = "Who's Who", ref = WHOS_WHO_REF, refHash = hk(WHOS_WHO_REF), augments = WHOS_WHO_AUGMENTS,
       selection = augSelection("BO7WhosWhoAugmentSelection"), pickDvar = "bo7_cp_whos_who_pick", syncBase = 22000, ackDvar = "bo7_cp_whos_who_pick_ack", minorLootOffset = 10, lootBase = 2147481240 },
+    { key = "twin_spirit", label = "Twin Shot", ref = TWIN_SPIRIT_REF, refHash = hk(TWIN_SPIRIT_REF), augments = TWIN_SPIRIT_AUGMENTS,
+      selection = augSelection("BO7TwinSpiritAugmentSelection"), pickDvar = "bo7_cp_twin_spirit_pick", syncBase = 26000, ackDvar = "bo7_cp_twin_spirit_pick_ack", minorLootOffset = 10, lootBase = 2147481260 },
     { key = "blaze_phase", label = "Blaze Phase", ref = BLAZE_PHASE_REF, refHash = BLAZE_PHASE_REF_HASH, augments = BLAZE_PHASE_AUGMENTS,
       selection = blaze_phaseSelection, pickDvar = "bo7_cp_blaze_phase_pick", syncBase = 12000, ackDvar = "bo7_cp_blaze_phase_pick_ack", minorLootOffset = 10, lootBase = 2147481060 },
     { key = "electric_cherry", label = "Electric Cherry", ref = ELECTRIC_CHERRY_REF, refHash = ELECTRIC_CHERRY_REF_HASH, augments = ELECTRIC_CHERRY_AUGMENTS,
@@ -2212,6 +2513,11 @@ local AUG_PERKS = {
     { key = "vitality", label = "Vitality", ref = VITALITY_REF, refHash = VITALITY_REF_HASH, augments = VITALITY_AUGMENTS,
       selection = vitalitySelection, pickDvar = "bo7_cp_vitality_pick", syncBase = 5000, ackDvar = "bo7_cp_vitality_pick_ack", minorLootOffset = 10, lootBase = 2147481000 },
 }
+if VITALITY_HIDDEN then
+    for i = #AUG_PERKS, 1, -1 do
+        if AUG_PERKS[i].key == "vitality" then table.remove(AUG_PERKS, i) end
+    end
+end
 local function augPerkFor(ref)
     if ref == nil then return nil end
     for _, p in ipairs(AUG_PERKS) do
@@ -2403,7 +2709,7 @@ local function installAugmentHooks()
     if type(perks) == "table" then
         hookAugmentFunction(perks, "getallperks", "augmentPerkList", function(original, ...)
             local list = original(...)
-            if type(list) ~= "table" then return list end
+            if type(list) ~= "table" or VITALITY_HIDDEN then return list end
             for _, item in ipairs(list) do
                 if isVitalityRef(g(item, "ref")) then return list end
             end
@@ -2515,7 +2821,7 @@ local function installAugmentHooks()
         do end
     end)
     local perkList = g(rawget(_G, "ZMPERK"), "zmperklist")
-    if type(perkList) == "table" then
+    if type(perkList) == "table" and not VITALITY_HIDDEN then
         local found = false
         for _, entry in ipairs(perkList) do
             if isVitalityRef(g(entry, "ref")) then found = true; break end
@@ -3154,7 +3460,10 @@ local function poll()
             end
         end
     end
-    for _, c in ipairs(CUSTOM) do
+
+    for _ = 1, math.min(20, #CUSTOM) do
+        S.ownedScan = (S.ownedScan or 0) % #CUSTOM + 1
+        local c = CUSTOM[S.ownedScan]
         if isCustomPerkAvailable(c) then
             local owned = readDebugDvar("bo7_cp_client_owned_" .. c.ref:gsub("^specialty_", ""))
             local isOwned
@@ -3188,6 +3497,7 @@ local function poll()
     if not ok5 and not S.errHudPerkIds then S.errHudPerkIds = true; do end  end
     S.refreshPerkHud = function() return pcall(updateStockHudPerkOverflow) end
     local okOverflow, eOverflow = pcall(updateStockHudPerkOverflow)
+    pcall(movePowerupTimers)
     if not okOverflow and not S.errStockHudOverflow then
         S.errStockHudOverflow = true
         do end

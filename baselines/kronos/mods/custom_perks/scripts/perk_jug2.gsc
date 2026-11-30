@@ -5,6 +5,8 @@
 // @augment minor Air Strafe | Move 20% faster while in the air.
 // @augment minor Spring Step | Jumping out of a sprint carries you 20% further.
 // @augment minor Gotta Go Fast! | Sprint 10% faster.
+
+
 #using scripts\common\callbacks;
 #using scripts\common\utility;
 #using scripts\common\values;

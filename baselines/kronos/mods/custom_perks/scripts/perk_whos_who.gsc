@@ -1,6 +1,9 @@
 // @augment major Fresh Start | If your clone isn't revived in time, you live on as a fresh spawn instead of dying.
 // @augment major Hand-Me-Down | Your ghost pistol has the Pack-a-Punch level and rarity of the gun you were holding.
 // @augment minor Extra Time | 1.5x as long to revive your clone (90 seconds).
+
+
+
 #using scripts\common\utility;
 #using scripts\mp\common\perks\zombie\zombie_perks;
 #using scripts\mp\common\utility\damage;

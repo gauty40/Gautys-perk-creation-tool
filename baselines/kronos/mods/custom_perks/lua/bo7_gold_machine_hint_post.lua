@@ -1,4 +1,4 @@
-local VERSION = 17
+local VERSION = 18
 local placeNative
 local TITLE = "GAUTY'S GOLD"
 local DESCRIPTION = "Drink to earn 1.25x points."
@@ -331,16 +331,20 @@ local function hide()
     if S.widget then call(S.widget.root, "SetAlpha", 0, 0) end
 end
 local STATES = { "buy", "owned", "poor" }
+
+
+local CODE_STEP, STATE_STEP = 4000, 1000
 do
-    local v = 249 * 40000 + 3 * 10000 + 9999
-    assert(v <= 10000000 and math.floor(v / 40000) == 249 and math.floor(v / 10000) % 4 == 3 and v % 10000 == 9999, "machine prompt packing")
-    v = 97 * 40000 + 1 * 10000 + 300
-    assert(math.floor(v / 40000) == 97 and math.floor(v / 10000) % 4 == 1 and (v % 10000) * 10 == 3000, "machine prompt packing 97")
+    local v = 2499 * CODE_STEP + 3 * STATE_STEP + 999
+    assert(v <= 10000000 and math.floor(v / CODE_STEP) == 2499 and math.floor(v / STATE_STEP) % 4 == 3 and (v % STATE_STEP) * 100 == 99900, "machine prompt packing")
+    v = 97 * CODE_STEP + 1 * STATE_STEP + 30
+    assert(math.floor(v / CODE_STEP) == 97 and math.floor(v / STATE_STEP) % 4 == 1 and (v % STATE_STEP) * 100 == 3000, "machine prompt packing 97")
 end
 local function perkByCode(code)
     local cp = rawget(_G, "BO7CustomPerks")
     for _, c in ipairs(cp and cp.customPerks or {}) do
-        if c.code == code then return { c.name, c.hudIcon or c.icon, c.desc } end
+
+        if c.code == code then return { c.name, (c.hudIcon and not c.hudIcon:find("_empty", 1, true)) and c.hudIcon or c.icon, c.desc } end
     end
 end
 local function readPromptCode()
@@ -353,10 +357,10 @@ local function serverPrompt()
     local code = readPromptCode()
     if code ~= S.lastCode then S.lastCode = code; do end  end
     if code <= 0 then return nil end
-    local perk = perkByCode(math.floor(code / 40000))
-    local state = STATES[math.floor(code / 10000) % 4]
+    local perk = perkByCode(math.floor(code / CODE_STEP))
+    local state = STATES[math.floor(code / STATE_STEP) % 4]
     if not perk or not state then return nil end
-    return state, (code % 10000) * 10, perk
+    return state, (code % STATE_STEP) * 100, perk
 end
 local DEBUG_DVARS = { "bo7_cp_machine_runtime" }
 local function tick()

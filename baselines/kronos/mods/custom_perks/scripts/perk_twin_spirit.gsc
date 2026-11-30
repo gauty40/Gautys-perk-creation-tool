@@ -1,3 +1,12 @@
+// @augment major Kindred Spirit | The wisp never leaves, but its copies deal 50% damage.
+// @augment major Split Shot | The wisp shoots the nearest other zombie instead of copying your target.
+// @augment major Spirit Bomb | When the wisp's time runs out it bursts, hurting zombies within 300 units of you.
+// @augment minor Quick Summon | 30% fewer kills to summon the wisp.
+// @augment minor Lingering Spirit | The wisp stays 50% longer.
+// @augment minor Soul Feast | Each kill the wisp makes adds 1 second to its time.
+// @augment minor Recycled Rounds | Each kill the wisp makes puts a bullet back in your magazine.
+
+
 #using scripts\common\ai\aitypes\shared\zombie\zombie_utils;
 #using scripts\common\callbacks;
 #using scripts\common\trace;
@@ -7,13 +16,13 @@
 #using scripts\mp\mp_agent_damage;
 #using scripts\mp\common\utility\weapon;
 #namespace perk_twin_spirit;
-// DEBUG: 1 keeps the wisp out for as long as you own the perk.
-// 0 summons it like Wisp Tea (the stock kill count, gone after the stock summon time).
+
+
 function twin_spirit_always_on()
 {
-    return 1;
+    return 0;
 }
-// Seconds between the player's hit and the wisp's copy.
+
 function twin_spirit_echo_delay()
 {
     return 0;
@@ -39,8 +48,9 @@ function twin_spirit_register_perk()
     def["id"] = "twin_spirit";
     def["creator"] = "Gauty";
     def["code"] = 98;
-    def["name"] = "Twin Spirit";
-    def["description"] = "A wisp orbits you. Every shot you fire, the wisp fires a copy at the same target.";
+    def["name"] = "Twin Shot";
+    def["icon_material"] = "ui_icon_perks_twin_shot";
+    def["description"] = "Kills summon a wisp for a while, like Wisp Tea, and it slowly charges on its own too. Every shot you fire, the wisp fires a copy at the same target.";
     def["price"] = 2500;
     def["drink_from"] = "specialty_juggernog";
     def["on_give"] = &give_twin_spirit_perk;
@@ -52,83 +62,202 @@ function twin_spirit_register_perk()
     }
     level [[ level.cp_register_native ]]( "twin_spirit", level.cp_defs["twin_spirit"] );
     level callback::add( #"on_ai_killed", &twin_spirit_on_kill );
-    level thread twin_spirit_load_fx();
     twin_spirit_status( "registered" );
-}
-// Wisp Tea's own beam (its healing-beam augment), used as the wisp's tracer.
-function twin_spirit_load_fx()
-{
-    level._effect[ "twin_spirit_beam" ] = loadfxasset( "vfx_sat_gameplay_zm_ai_perks_wisp_tea_healing_beam" );
 }
 function give_twin_spirit_perk()
 {
     self notify( #"twin_spirit_taken" );
     self.ts_kills = 0;
-    // Per-player zombie damage callback: runs for every zombie this player damages.
+
     if ( !isdefined( self.a_func_zombie_agent_damage_callback ) || !arraycontains( self.a_func_zombie_agent_damage_callback, &twin_spirit_on_zombie_damage ) )
     {
         self zombie_utils::register_zombie_agent_damage_callback( &twin_spirit_on_zombie_damage );
     }
     twin_spirit_status( "given, damage hooks on player: " + self.a_func_zombie_agent_damage_callback.size );
     self thread twin_spirit_fire_watch();
-    if ( twin_spirit_always_on() )
+
+    self thread twin_spirit_keep_alive();
+    self thread twin_spirit_meter();
+}
+
+
+function twin_spirit_meter()
+{
+    self endon( #"disconnect" );
+    self endon( #"twin_spirit_taken" );
+    while ( true )
     {
-        self thread twin_spirit_keep_alive();
+
+        if ( !isdefined( self.ts_mover ) && !self twin_spirit_kindred() && isalive( self ) && self.sessionstate == "playing" )
+        {
+            self twin_spirit_add_charge( self twin_spirit_need() * 0.2 / twin_spirit_passive_seconds() );
+        }
+        if ( isdefined( self.ts_mover ) )
+        {
+            if ( self twin_spirit_kindred() || !isdefined( self.ts_expire_at ) ) self.ts_pct = 100;
+            else self.ts_pct = int( clamp( ( self.ts_expire_at - gettime() ) * 100 / max( 1, self.ts_total_ms ?? 30000 ), 0, 100 ) );
+        }
+        else self.ts_pct = int( clamp( ( self.ts_kills ?? 0 ) * 100 / self twin_spirit_need(), 0, 100 ) );
+        wait 0.2;
     }
+}
+
+function twin_spirit_need()
+{
+    self.ts_need_v = level.perkbundles[ "specialty_w_mod" ].var_76b6fd591d237684 ?? 10;
+    if ( self twin_spirit_has_minor( 1 ) ) self.ts_need_v = int( max( 1, self.ts_need_v * 0.7 + 0.5 ) );
+    return self.ts_need_v;
 }
 function take_twin_spirit_perk( b_pause, str_perk, str_result, n_slot )
 {
     self notify( #"twin_spirit_taken" );
-    // The damage callback stays registered but does nothing once the wisp is gone.
+    self.ts_pct = 0;
+
     self twin_spirit_delete();
 }
-// Respawns the wisp after death or downs while the perk is owned (debug always-on mode).
+
+
+function twin_spirit_has_major( n )
+{
+    return ( self.cp_twin_spirit_major ?? 0 ) == n;
+}
+function twin_spirit_has_minor( n )
+{
+    return ( self.cp_twin_spirit_minor ?? 0 ) == n || ( self.cp_twin_spirit_bonus ?? 0 ) == n;
+}
+
+function twin_spirit_kindred()
+{
+    return twin_spirit_always_on() || self twin_spirit_has_major( 1 );
+}
+
 function twin_spirit_keep_alive()
 {
     self endon( #"disconnect" );
     self endon( #"twin_spirit_taken" );
     while ( true )
     {
-        // Check the mover, not the scriptable: isdefined on a scriptable may not report it, which respawned a wisp every second.
-        if ( !isdefined( self.ts_mover ) && isalive( self ) && self.sessionstate == "playing" )
+        if ( self twin_spirit_kindred() )
         {
-            self twin_spirit_spawn();
+
+            if ( !isdefined( self.ts_mover ) && isalive( self ) && self.sessionstate == "playing" )
+            {
+                self twin_spirit_spawn();
+                self.ts_expire_at = undefined;
+            }
+        }
+        else if ( isdefined( self.ts_mover ) && ( self.ts_expire_at ?? 0 ) + 2000 < gettime() )
+        {
+            self twin_spirit_delete();
         }
         wait 1;
     }
 }
-// Wisp Tea's summon rule: enough kills since the last wisp, then it stays for the stock summon time.
+
 function twin_spirit_on_kill( params )
 {
-    if ( twin_spirit_always_on() || !isdefined( params ) || !isplayer( params.eattacker ) )
+    if ( !isdefined( params ) || !isplayer( params.eattacker ) )
     {
         return;
     }
     level.ts_player = params.eattacker;
-    if ( isdefined( level.ts_player.ts_mover ) || !level.ts_player zombie_perks::has_perk( "specialty_twin_spirit" ) )
+    if ( !level.ts_player zombie_perks::has_perk( "specialty_twin_spirit" ) )
     {
         return;
     }
-    level.ts_player.ts_kills = ( level.ts_player.ts_kills ?? 0 ) + 1;
-    if ( level.ts_player.ts_kills >= ( level.perkbundles[ "specialty_w_mod" ].var_76b6fd591d237684 ?? 10 ) )
+
+    if ( isdefined( level.ts_player.ts_mover ) && isdefined( self.ts_wisp_hit ) && gettime() - self.ts_wisp_hit < 300 )
     {
-        level.ts_player.ts_kills = 0;
-        level.ts_player twin_spirit_spawn();
-        level.ts_player thread twin_spirit_expire( level.perkbundles[ "specialty_w_mod" ].wmodsummontime ?? 30 );
+        level.ts_player twin_spirit_wisp_kill();
+    }
+    if ( level.ts_player twin_spirit_kindred() || isdefined( level.ts_player.ts_mover ) )
+    {
+        return;
+    }
+    level.ts_player twin_spirit_add_charge( 1 );
+}
+
+function twin_spirit_add_charge( n_kills )
+{
+    self.ts_kills = ( self.ts_kills ?? 0 ) + n_kills;
+    if ( self.ts_kills < self twin_spirit_need() ) return;
+    self.ts_kills = 0;
+    self.ts_time = level.perkbundles[ "specialty_w_mod" ].wmodsummontime ?? 30;
+    if ( self twin_spirit_has_minor( 2 ) ) self.ts_time = self.ts_time * 1.5;
+    self twin_spirit_spawn();
+    self.ts_total_ms = int( self.ts_time * 1000 );
+    self.ts_expire_at = gettime() + self.ts_total_ms;
+    self thread twin_spirit_expire( self.ts_wisp_id );
+}
+
+function twin_spirit_passive_seconds()
+{
+    return 150;
+}
+
+function twin_spirit_wisp_kill()
+{
+    if ( self twin_spirit_has_minor( 3 ) && isdefined( self.ts_expire_at ) ) self.ts_expire_at = self.ts_expire_at + 1000;
+    if ( self twin_spirit_has_minor( 4 ) )
+    {
+        self.ts_rr_gun = self getcurrentweapon();
+        if ( isdefined( self.ts_rr_gun ) && !isnullweapon( self.ts_rr_gun ) && !weapon::iscacmeleeweapon( self.ts_rr_gun ) )
+        {
+            self.ts_rr_clip = self getweaponammoclip( self.ts_rr_gun );
+            if ( self.ts_rr_clip < weaponclipsize( self.ts_rr_gun ) ) self setweaponammoclip( self.ts_rr_gun, self.ts_rr_clip + 1 );
+        }
     }
 }
-function twin_spirit_expire( seconds )
+
+
+function twin_spirit_expire( n_id )
 {
     self endon( #"disconnect" );
     self endon( #"twin_spirit_taken" );
-    wait seconds;
+    while ( true )
+    {
+        wait 0.25;
+        if ( !isdefined( self.ts_mover ) || ( self.ts_wisp_id ?? 0 ) != n_id || self twin_spirit_kindred() ) return;
+        if ( gettime() >= ( self.ts_expire_at ?? 0 ) ) break;
+    }
+    if ( self twin_spirit_has_major( 3 ) ) self twin_spirit_bomb();
     self twin_spirit_delete();
 }
-// Same spawn as Wisp Tea: the perk bundle's wisp scriptable, parented to a tag_origin mover.
+
+function twin_spirit_bomb()
+{
+    self.ts_bomb_pos = self.origin;
+    if ( isdefined( level._effect[ #"w_mod_despawn" ] ) ) playfx( level._effect[ #"w_mod_despawn" ], self.ts_bomb_pos + ( 0, 0, 40 ) );
+    foreach ( zombie in getaiarray() )
+    {
+        if ( !isdefined( zombie ) || !isalive( zombie ) || !isagent( zombie ) || zombie.team === self.team ) continue;
+        if ( distancesquared( zombie.origin, self.ts_bomb_pos ) > 90000 ) continue;
+        self.ts_bomb_dmg = int( max( 1, ( zombie.maxhealth ?? zombie.health ) * ( ( zombie.aicategory ?? "normal" ) == "normal" ? 0.5 : 0.1 ) ) );
+        if ( isdefined( level._effect[ #"w_mod_damage" ] ) ) playfx( level._effect[ #"w_mod_damage" ], zombie.origin + ( 0, 0, 40 ) );
+        zombie.ts_echo = 1;
+        zombie dodamage( self.ts_bomb_dmg, self.ts_bomb_pos, self, self, "MOD_UNKNOWN", "<explicitweaponnone>", "torso_upper", undefined, 1073807360 );
+        if ( isdefined( zombie ) ) zombie.ts_echo = undefined;
+    }
+}
+
+function twin_spirit_use_chicken()
+{
+    return 0;
+}
 function twin_spirit_spawn()
 {
     if ( isdefined( self.ts_mover ) )
     {
+        return;
+    }
+
+    self.ts_wisp_id = ( self.ts_wisp_id ?? 0 ) + 1;
+    self.ts_spawn_pos = self twin_spirit_hover_pos();
+    if ( twin_spirit_use_chicken() )
+    {
+
+        self.ts_mover = utility::spawn_model( "ztron_chicken", self.ts_spawn_pos, self.angles );
+        self thread twin_spirit_orbit();
         return;
     }
     if ( !isdefined( level.perkbundles[ "specialty_w_mod" ] ) || !isdefined( level.perkbundles[ "specialty_w_mod" ].var_10289c72a22feea1 ) )
@@ -136,7 +265,7 @@ function twin_spirit_spawn()
         twin_spirit_status( "no Wisp Tea bundle on this map" );
         return;
     }
-    self.ts_spawn_pos = self twin_spirit_hover_pos();
+
     self.ts_mover = utility::spawn_model( "tag_origin", self.ts_spawn_pos, self.angles );
     self.ts_wisp = spawnscriptable( level.perkbundles[ "specialty_w_mod" ].var_10289c72a22feea1, self.ts_spawn_pos, self.angles );
     self.ts_wisp utility::scriptable_setparententity( self.ts_mover );
@@ -146,8 +275,8 @@ function twin_spirit_spawn()
     self thread twin_spirit_orbit();
     twin_spirit_status( "wisp spawned" );
 }
-// Hover spot above the player's right shoulder (units right / up / forward of the eye, turning with the player's yaw),
-// so the wisp's shots start close to the player's own line of fire.
+
+
 function twin_spirit_hover_pos()
 {
     self.ts_yaw = ( 0, self getplayerangles()[ 1 ], 0 );
@@ -155,7 +284,7 @@ function twin_spirit_hover_pos()
 }
 function twin_spirit_orbit()
 {
-    // Only one orbit thread per player, ever.
+
     self notify( #"twin_spirit_orbit" );
     self endon( #"twin_spirit_orbit" );
     self endon( #"disconnect" );
@@ -169,9 +298,9 @@ function twin_spirit_orbit()
             return;
         }
         self.ts_orbit_pos = self twin_spirit_hover_pos();
-        // Face where the player looks, like the stock idle wisp.
+
         self.ts_mover rotateto( ( 0, self.angles[ 1 ], 0 ), 0.1 );
-        // A big jump (teleport, fast travel) snaps the wisp instead of dragging it across the map.
+
         if ( distancesquared( self.ts_mover.origin, self.ts_orbit_pos ) > 250000 )
         {
             self.ts_mover.origin = self.ts_orbit_pos;
@@ -186,23 +315,26 @@ function twin_spirit_orbit()
 function twin_spirit_delete()
 {
     self notify( #"twin_spirit_gone" );
-    if ( isdefined( self.ts_mover ) && isdefined( level._effect[ #"w_mod_despawn" ] ) ) playfx( level._effect[ #"w_mod_despawn" ], self.ts_mover.origin );
+    if ( isdefined( self.ts_wisp ) && isdefined( level._effect[ #"w_mod_despawn" ] ) && isdefined( self.ts_mover ) ) playfx( level._effect[ #"w_mod_despawn" ], self.ts_mover.origin );
     if ( isdefined( self.ts_wisp ) && self.ts_wisp isscriptableinstance() ) self.ts_wisp freescriptable();
     if ( isdefined( self.ts_mover ) ) self.ts_mover delete();
     self.ts_wisp = undefined;
     self.ts_mover = undefined;
 }
-// self = the zombie. Each bullet the owner lands is echoed by the wisp at the same zombie.
+
 function twin_spirit_on_zombie_damage( params )
 {
     if ( !isdefined( params ) || isdefined( self.ts_echo ) || !isplayer( params.eattacker ) || !isdefined( params.eattacker.ts_mover ) )
     {
         return params.idamage;
     }
-    // A hit right after the wisp fired its real bullet is that bullet: never echo it, or the wisp would echo itself forever.
+
     if ( ( params.eattacker.ts_pending ?? 0 ) > 0 && gettime() - ( params.eattacker.ts_fire_time ?? 0 ) < 250 )
     {
         params.eattacker.ts_pending = params.eattacker.ts_pending - 1;
+
+        self.ts_wisp_hit = gettime();
+        if ( params.eattacker twin_spirit_has_major( 1 ) ) return int( max( 1, params.idamage * 0.5 ) );
         return params.idamage;
     }
     level.ts_seen = ( level.ts_seen ?? 0 ) + 1;
@@ -210,11 +342,11 @@ function twin_spirit_on_zombie_damage( params )
     {
         return params.idamage;
     }
-    // Only measures the player's real shot damage, for the fallback hit; the shots themselves come from twin_spirit_fire_watch.
+
     params.eattacker thread twin_spirit_measure( self, params.idamage, self.health );
     return params.idamage;
 }
-// idamage here is before the game's later multipliers, so keep the health the shot really removed.
+
 function twin_spirit_measure( e_zombie, n_damage, n_health_before )
 {
     self endon( #"disconnect" );
@@ -225,7 +357,7 @@ function twin_spirit_measure( e_zombie, n_damage, n_health_before )
         self.ts_shot_damage = n_health_before - e_zombie.health;
     }
 }
-// Every trigger pull, hit or miss: the wisp fires at the spot the player was aiming at, after the delay.
+
 function twin_spirit_fire_watch()
 {
     self endon( #"disconnect" );
@@ -233,7 +365,7 @@ function twin_spirit_fire_watch()
     while ( true )
     {
         self waittill( #"weapon_fired" );
-        // The wisp's own magicbullet also raises weapon_fired on the player; firing back at it looped forever.
+
         if ( ( self.ts_mb_expect ?? 0 ) > 0 && gettime() - ( self.ts_mb_time ?? 0 ) < 150 )
         {
             self.ts_mb_expect = self.ts_mb_expect - 1;
@@ -251,14 +383,14 @@ function twin_spirit_fire_watch()
         }
         self.ts_fire_eye = self geteye();
         self.ts_fire_dir = anglestoforward( self getplayerangles() );
-        // Own thread per shot so a failed trace or bullet never stops this watcher.
+
         self thread twin_spirit_wisp_shot( self.ts_fire_weapon, self.ts_fire_eye, self.ts_fire_dir );
     }
 }
 function twin_spirit_wisp_shot( w_weapon, v_eye, v_dir )
 {
     self endon( #"disconnect" );
-    // Aim point at the moment of firing: whatever the crosshair was on, or far along the aim line.
+
     self.ts_aim_end = v_eye + v_dir * 8000;
     self.ts_aim_hit = physics_raycast( v_eye, self.ts_aim_end, trace::create_default_contents(), undefined, 0, "physicsquery_closest", 0, 0 );
     self.ts_shot_pos = self.ts_aim_end;
@@ -268,7 +400,7 @@ function twin_spirit_wisp_shot( w_weapon, v_eye, v_dir )
         self.ts_shot_pos = self.ts_aim_hit[ 0 ][ "position" ] ?? self.ts_aim_end;
         self.ts_shot_ent = self.ts_aim_hit[ 0 ][ "entity" ];
     }
-    // Hand this shot's values over as arguments: overlapping full-auto shots would overwrite shared fields during the wait.
+
     self twin_spirit_wisp_wait( w_weapon, self.ts_shot_pos, self.ts_shot_ent, self.ts_shot_damage ?? 0 );
 }
 function twin_spirit_wisp_wait( w_weapon, v_pos, e_target, n_damage )
@@ -278,25 +410,58 @@ function twin_spirit_wisp_wait( w_weapon, v_pos, e_target, n_damage )
     {
         return;
     }
-    // If the crosshair was on an enemy, aim at where it is now; otherwise shoot the remembered spot.
+
+    if ( self twin_spirit_has_major( 2 ) )
+    {
+        self.ts_split = self twin_spirit_split_target( e_target );
+        if ( isdefined( self.ts_split ) )
+        {
+            self twin_spirit_fire_at( w_weapon, self.ts_split.ts_aim_pos, self.ts_split, self.ts_shot_damage ?? n_damage );
+            return;
+        }
+    }
+
     if ( isdefined( e_target ) && isagent( e_target ) && isalive( e_target ) && !( e_target.team === self.team ) )
     {
         e_target.ts_aim_pos = e_target.origin + ( 0, 0, 50 );
         if ( e_target tagexists( "j_spine4" ) ) e_target.ts_aim_pos = e_target gettagorigin( "j_spine4" );
-        // Damage measured now, after the player's own bullet from this trigger pull has landed.
+
         self twin_spirit_fire_at( w_weapon, e_target.ts_aim_pos, e_target, self.ts_shot_damage ?? n_damage );
         return;
     }
     self twin_spirit_fire_at( w_weapon, v_pos, undefined, self.ts_shot_damage ?? n_damage );
 }
+
+
+function twin_spirit_split_target( e_skip )
+{
+    self.ts_sp_best = undefined;
+    self.ts_sp_dist = 4000000;
+    foreach ( zombie in getaiarray() )
+    {
+        if ( !isdefined( zombie ) || !isalive( zombie ) || !isagent( zombie ) || zombie.team === self.team || zombie === e_skip ) continue;
+        self.ts_sp_d = distancesquared( zombie.origin, self.origin );
+        if ( self.ts_sp_d < self.ts_sp_dist )
+        {
+            self.ts_sp_dist = self.ts_sp_d;
+            self.ts_sp_best = zombie;
+        }
+    }
+    if ( !isdefined( self.ts_sp_best ) || !isdefined( self.ts_mover ) ) return undefined;
+    self.ts_sp_best.ts_aim_pos = self.ts_sp_best.origin + ( 0, 0, 50 );
+    if ( self.ts_sp_best tagexists( "j_spine4" ) ) self.ts_sp_best.ts_aim_pos = self.ts_sp_best gettagorigin( "j_spine4" );
+    self.ts_sp_hit = physics_raycast( self.ts_mover.origin, self.ts_sp_best.ts_aim_pos, trace::create_default_contents(), undefined, 0, "physicsquery_closest", 0, 0 );
+    if ( isdefined( self.ts_sp_hit[ 0 ] ) && !( self.ts_sp_hit[ 0 ][ "entity" ] === self.ts_sp_best ) ) return undefined;
+    return self.ts_sp_best;
+}
 function twin_spirit_fire_at( w_weapon, v_pos, e_target, n_damage )
 {
     self thread twin_spirit_tracer( v_pos );
-    // Real bullet from the player's gun out of the wisp, as the stock ZM benchmark fires one at zombies.
+
     self.ts_pending = ( self.ts_pending ?? 0 ) + 1;
     self.ts_fire_time = gettime();
     if ( isdefined( e_target ) ) e_target.ts_mb_health = e_target.health;
-    // Start a little toward the target so the bullet doesn't begin inside the wisp's own bounds.
+
     self thread twin_spirit_magic_bullet( w_weapon, self.ts_mover.origin + vectornormalize( v_pos - self.ts_mover.origin ) * 12, v_pos );
     waitframe();
     waitframe();
@@ -311,48 +476,37 @@ function twin_spirit_fire_at( w_weapon, v_pos, e_target, n_damage )
     {
         return;
     }
-    // Fallback: the real bullet did nothing to the enemy it was aimed at, so deal the copy the way Wisp Tea deals damage.
+
     level.ts_fallbacks = ( level.ts_fallbacks ?? 0 ) + 1;
     e_target.ts_echo = 1;
-    e_target dodamage( n_damage, self.ts_mover.origin, self, self, "MOD_UNKNOWN", "<explicitweaponnone>", "torso_upper", undefined, 1073807360 );
+    e_target.ts_wisp_hit = gettime();
+
+    e_target dodamage( ( self twin_spirit_has_major( 1 ) ? n_damage * 0.5 : n_damage ), self.ts_mover.origin, self, self, "MOD_UNKNOWN", "<explicitweaponnone>", "torso_upper", undefined, 1073807360 );
     if ( isdefined( e_target ) ) e_target.ts_echo = undefined;
-    // That damage path shows no number or hitmarker, so show them the way zm_damage does for normal hits.
-    self thread twin_spirit_feedback( e_target, n_damage, w_weapon, v_pos );
+
+    self thread twin_spirit_feedback( e_target, ( self twin_spirit_has_major( 1 ) ? n_damage * 0.5 : n_damage ), w_weapon, v_pos );
     twin_spirit_status( "shots " + level.ts_shots + ", real bullets landed " + ( level.ts_mb_landed ?? 0 ) + ", fallbacks " + level.ts_fallbacks );
 }
-// Own thread so a weapon magicbullet rejects only fails this shot.
+
 function twin_spirit_magic_bullet( w_weapon, v_start, v_end )
 {
-    // Old unmatched expectations (bullets that raised no notify, e.g. the Ray Gun) are dropped by the 150 ms window.
+
     if ( gettime() - ( self.ts_mb_time ?? 0 ) >= 150 ) self.ts_mb_expect = 0;
     self.ts_mb_expect = ( self.ts_mb_expect ?? 0 ) + 1;
     self.ts_mb_time = gettime();
     magicbullet( w_weapon, v_start, v_end, self, undefined, undefined, 1, 1 );
 }
-// Own thread so a bad argument here never cancels the damage itself.
+
 function twin_spirit_feedback( e_zombie, n_damage, w_weapon, v_pos )
 {
     self.ts_killed = !isdefined( e_zombie ) || !isalive( e_zombie );
     mp_agent_damage::display_damage_number( self, e_zombie, "torso_upper", "MOD_RIFLE_BULLET", w_weapon, int( n_damage ), v_pos, 0, undefined, 0, 0 );
     self damagefeedback::updatedamagefeedback( "standard", self.ts_killed );
 }
-// Beam needs two entities, so the far end is a tag_origin at the hit point (it stays put if the zombie dies).
+
 function twin_spirit_tracer( v_hit )
 {
-    // Stock Wisp Tea hit puff at the impact point (first, so it still shows if the beam fails).
     if ( isdefined( level._effect[ #"w_mod_damage" ] ) ) playfx( level._effect[ #"w_mod_damage" ], v_hit );
-    self.ts_tracer_end = utility::spawn_model( "tag_origin", v_hit, ( 0, 0, 0 ) );
-    self.ts_tracer_from = self.ts_mover;
-    self.ts_beam = playfxontagsbetweenclients( level._effect[ "twin_spirit_beam" ], self.ts_tracer_from, "tag_origin", self.ts_tracer_end, "tag_origin" );
-    level.ts_tracer_end = self.ts_tracer_end;
-    level.ts_beam = self.ts_beam;
-    level thread twin_spirit_tracer_cleanup( self.ts_beam, self.ts_tracer_end );
-}
-function twin_spirit_tracer_cleanup( e_beam, e_end )
-{
-    wait 0.15;
-    if ( isdefined( e_beam ) ) e_beam delete();
-    if ( isdefined( e_end ) ) e_end delete();
 }
 function twin_spirit_status( message )
 {

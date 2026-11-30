@@ -5,6 +5,8 @@
 // @augment minor Long Hunt | The hound stays 45 seconds instead of 30.
 // @augment minor Hellfire Hound | The hound's bites set zombies on fire.
 // @augment minor Hair Trigger | Needs 5 zombies' worth of damage to summon instead of 8.
+
+
 #using scripts\common\ai\aitypes\shared\zombie\zombie_utils;
 #using scripts\common\callbacks;
 #using scripts\common\shared_func_utility;

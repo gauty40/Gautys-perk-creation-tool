@@ -8,7 +8,8 @@ local S = { enabled = true, hooks = {}, reported = {} }
 rawset(_G, "BO7PerkToggles", S)
 local H = rawget(_G, "xhash")
 local perks = {
-    {"vitality", "Vitality"}, {"bandolier", "Bandolier Bandit"},
+
+    {"bandolier", "Bandolier Bandit"},
     {"tortoise", "Victorious Tortoise"}, {"gautys_gold", "Gauty's Gold"},
     {"electric_cherry", "Electric Cherry"}, {"jug2", "Roo Brew"},
     {"blaze_phase", "Blaze Phase"},
@@ -357,9 +358,12 @@ open = function(parent, controller)
     local hud = rawget(_G, "BO7CustomPerks")
     if hud and type(hud.customPerks) == "table" then
         for _, perk in ipairs(hud.customPerks) do
-            local id = perk.ref:gsub("^specialty_", "")
-            allPerks[#allPerks + 1] = {id, perk.name}
-            artwork[id] = {perk.icon or "ui_icon_perks_zm_custom", perk.desc or "Custom perk.", perk.creator or ""}
+
+            if not perk.hidden then
+                local id = perk.ref:gsub("^specialty_", "")
+                allPerks[#allPerks + 1] = {id, perk.name}
+                artwork[id] = {perk.icon or "ui_icon_perks_zm_custom", perk.desc or "Custom perk.", perk.creator or ""}
+            end
         end
     else
         for _, perk in ipairs(perks) do if not perk[3] then allPerks[#allPerks + 1] = perk end end
@@ -411,16 +415,16 @@ open = function(parent, controller)
     rect(panel, 96, 152, 265, 4, SKIN.bar)
     text(panel, "Choose the perks available in your next match.", 96, 178, 1184, 26)
     rect(panel, 1330, 112, 1, 745, 0x393c42)
-    local creatorCredit = text(panel, "", 1372, 185, 448, 28)
+    local creatorCredit = text(panel, "", 1372, 105, 448, 28)
     call(creatorCredit, "SetFontSize", 18 * (rawget(_G, "_PT") or 1))
     local framePreview = make("UIImage")
     call(framePreview, "SetHandleMouse", false)
     call(panel, "addElement", framePreview)
-    local detailIcon = icon(panel, artwork[perks[1][1]][1], 1458, 225, 200)
-    local detailName = text(panel, perks[1][2], 1372, 470, 448, 42)
-    local detailState = text(panel, "", 1372, 531, 448, 28)
-    rect(panel, 1372, 580, 448, 1, 0x4b4e53)
-    local detailDesc = text(panel, "", 1372, 610, 448, 120)
+    local detailIcon = icon(panel, artwork[perks[1][1]][1], 1458, 168, 200)
+    local detailName = text(panel, perks[1][2], 1372, 390, 448, 42)
+    local detailState = text(panel, "", 1372, 451, 448, 28)
+    rect(panel, 1372, 500, 448, 1, 0x4b4e53)
+    local detailDesc = text(panel, "", 1372, 530, 448, 150)
     call(detailDesc, "SetFontSize", 18 * (rawget(_G, "_PT") or 1))
     call(detailDesc, "SetWordWrap", true)
     text(panel, "Co-op uses the host's settings.", 1372, 955, 448, 26)
@@ -556,7 +560,7 @@ open = function(parent, controller)
         local size, frameScale = 200, source.scale or 1.10
         local width = size * (source.width / source.referenceSize) * frameScale
         local height = size * (source.height / source.referenceSize) * frameScale
-        position(framePreview, 1458 + size / 2 - width * (source.centerX / source.width), 225 + size / 2 - height * (source.centerY / source.height), width, height)
+        position(framePreview, 1458 + size / 2 - width * (source.centerX / source.width), 168 + size / 2 - height * (source.centerY / source.height), width, height)
         local register = rawget(_G, "RegisterMaterial")
         local hash = rawget(_G, "xhashasset") or get(rawget(_G, "CLUA"), "PushXHashAsset")
         if type(register) == "function" then
@@ -657,22 +661,28 @@ open = function(parent, controller)
         return true
     end)
     call(panel, "addElement", wfButton)
-    local function classicToggle(dvar, short, x, onText, offText)
+
+    local function classicToggle(dvar, short, x, onText, offText, machineText)
         local b = make("UIButton")
-        position(b, x, 746, 221, 44)
+        position(b, x, 696, 221, 44)
         footerFills[#footerFills + 1] = skin(b, 221, 44)
         footerButtons[#footerButtons + 1] = b
         call(b, "setFocusable", true)
         call(b, "setHandleMouse", true)
         local l = skinFont(text(b, "", 12, 7, 205, 30))
         call(l, "SetFontSize", 18 * (rawget(_G, "_PT") or 1))
-        local function update() call(l, "setText", short .. ": " .. (read(dvar) == "1" and "ON" or "OFF")) end
+        local function stateOf(v) if v == "2" and machineText then return "2" elseif v == "1" or v == "2" then return "1" end return "0" end
+        local function update()
+            local s = stateOf(read(dvar))
+            call(l, "setText", short .. ": " .. (s == "2" and "BO3" or s == "1" and "ON" or "OFF"))
+        end
         update()
         call(b, "registerEventHandler", "button_action", function()
-            local value = read(dvar) == "1" and "0" or "1"
+            local cur = stateOf(read(dvar))
+            local value = cur == "0" and "1" or (cur == "1" and machineText) and "2" or "0"
             if write(dvar, value) then
                 update()
-                call(status, "setText", (value == "1" and onText or offText) .. " Applies next match.")
+                call(status, "setText", (value == "2" and machineText or value == "1" and onText or offText) .. " Applies next match.")
                 do end
             else
                 call(status, "setText", "Could not save the " .. short .. " setting.")
@@ -683,7 +693,8 @@ open = function(parent, controller)
         call(panel, "addElement", b)
     end
     classicToggle("bo7_cp_classic_wunderfizz", "CLASSIC FIZZ", 1372,
-        "Classic Wunderfizz: it gives a random perk instead of opening its menu.", "Wunderfizz menu restored.")
+        "Classic Wunderfizz: its menu spins for a random perk instead of letting you pick.", "Wunderfizz menu restored.",
+        "Classic Wunderfizz, BO3 look: the reels spin inside a Der Wunderfizz machine.")
     classicToggle("bo7_cp_classic_perk_cost", "CLASSIC COST", 1599,
         "Classic perk cost: every perk machine has its own fixed price.", "Perk prices grow with every perk owned again.")
     local limitChoices = {"", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12", "15", "20"}
@@ -762,6 +773,30 @@ open = function(parent, controller)
         return true
     end)
     call(panel, "addElement", perkaholic)
+
+    local eternalBuy = make("UIButton")
+    position(eternalBuy, 1372, 746, 448, 44)
+    footerFills[#footerFills + 1] = skin(eternalBuy, 448, 44)
+    footerButtons[#footerButtons + 1] = eternalBuy
+    call(eternalBuy, "setFocusable", true)
+    call(eternalBuy, "setHandleMouse", true)
+    local eternalBuyLabel = skinFont(text(eternalBuy, "", 12, 7, 424, 30))
+    call(eternalBuyLabel, "SetFontSize", 18 * (rawget(_G, "_PT") or 1))
+    local function updateEternalBuy()
+        call(eternalBuyLabel, "setText", "BUYABLE ETERNAL PERKS: " .. (read("bo7_cp_wf_eternal") == "1" and "ON" or "OFF"))
+    end
+    updateEternalBuy()
+    call(eternalBuy, "registerEventHandler", "button_action", function()
+        local value = read("bo7_cp_wf_eternal") == "1" and "0" or "1"
+        if write("bo7_cp_wf_eternal", value) then
+            updateEternalBuy()
+            call(status, "setText", (value == "1" and "With every perk owned, the Wunderfizz makes a random owned perk eternal." or "Buyable eternal perks off.") .. " Applies next match; host setting in co-op.")
+        else
+            call(status, "setText", "Could not save the Buyable Eternal Perks setting.")
+        end
+        return true
+    end)
+    call(panel, "addElement", eternalBuy)
     local systemCredit = text(panel, "Custom perk system created by Gauty", 1372, 1007, 448, 28)
     call(systemCredit, "SetFontSize", 16 * (rawget(_G, "_PT") or 1))
     call(panel, "registerEventHandler", "button_secondary", function() close(); return true end)
@@ -961,6 +996,10 @@ local function attachPauseFrameButton(list, controller)
     list.gautysFrameButton = button
     do end
 end
+
+rawset(_G, "BO7PauseFrameAttach", function(list)
+    if S.enabled and not get(list, "gautysFrameButton") then attachPauseFrameButton(list, 0) end
+end)
 local function hookPauseBuild()
     if S.pauseHooked then return end
     local builder = rawget(_G, "MenuBuilder")
@@ -1001,22 +1040,32 @@ local function hookPauseMenuBuild()
     local wrapper = function(name, ...)
         local menu = original(name, ...)
         if S.enabled and menu ~= nil and not frontend() and (isName(name, "mppausemenu") or isName(name, "sppausemenu")) then
-            local timer = call(menu, "Wait", 300)
-            if timer then
-                timer.onComplete = function()
-                    local ok, err = pcall(function()
-                        local function parentOf(e) local okP, p = pcall(function() return e:getParent() end); return okP and p or nil end
-                        local top, guard = menu, 0
-                        while parentOf(top) ~= nil and guard < 30 do top, guard = parentOf(top), guard + 1 end
-                        local getRoot = get(rawget(_G, "LUI"), "GetRoot")
-                        local list = findById(top, "zmpausemenubuttons", 0)
-                        if not list and type(getRoot) == "function" then list = findById(getRoot(), "zmpausemenubuttons", 0) end
-                        if not list then once("pauseListMissing", "pause menu open but no zmpausemenubuttons list found"); return end
-                        if not get(list, "gautysFrameButton") then attachPauseFrameButton(list, 0) end
-                    end)
-                    if not ok then once("pauseFallbackErr", "pause list search error: " .. tostring(err)) end
+
+            local tries = 0
+            local function attempt()
+                tries = tries + 1
+                local found = false
+                local ok, err = pcall(function()
+                    local function parentOf(e) local okP, p = pcall(function() return e:getParent() end); return okP and p or nil end
+                    local top, guard = menu, 0
+                    while parentOf(top) ~= nil and guard < 30 do top, guard = parentOf(top), guard + 1 end
+                    local getRoot = get(rawget(_G, "LUI"), "GetRoot")
+                    local list = findById(top, "zmpausemenubuttons", 0)
+                    if not list and type(getRoot) == "function" then list = findById(getRoot(), "zmpausemenubuttons", 0) end
+                    if not list then return end
+                    found = true
+                    if not get(list, "gautysFrameButton") then attachPauseFrameButton(list, 0) end
+                end)
+                if not ok then once("pauseFallbackErr", "pause list search error: " .. tostring(err)) end
+                if not found and ok and tries < 60 then
+                    local timer = call(menu, "Wait", 16)
+                    if timer then timer.onComplete = attempt end
+                elseif not found then
+                    once("pauseListMissing", "pause menu open but no zmpausemenubuttons list found")
                 end
             end
+            local timer = call(menu, "Wait", 16)
+            if timer then timer.onComplete = attempt end
         end
         return menu
     end

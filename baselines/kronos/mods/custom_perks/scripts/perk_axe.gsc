@@ -5,6 +5,8 @@
 // @augment minor Fast Hands | One axe every 0.2 seconds instead of 0.3, but each axe deals half damage.
 // @augment minor Long Throw | Axes fly 50% further.
 // @augment minor Bleed Out | Zombies hit by an axe bleed for 1% of max health a second for 3 seconds.
+
+
 #using scripts\common\utility;
 #using scripts\common\trace;
 #using scripts\mp\common\perks\zombie\zombie_perks;

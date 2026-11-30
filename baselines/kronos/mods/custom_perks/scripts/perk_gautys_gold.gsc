@@ -5,6 +5,8 @@
 // @augment minor Gold Rush | Headshot kills give 5% more points.
 // @augment minor Bargain Hunter | Purchases cost 5% less.
 // @augment minor Payday | At the end of every round, earn 5% of your current points.
+
+
 #using scripts\common\ai\aitypes\shared\zombie\zombie_utils;
 #using scripts\common\callbacks;
 #using scripts\common\utility;

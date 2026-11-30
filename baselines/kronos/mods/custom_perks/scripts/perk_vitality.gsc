@@ -1,13 +1,14 @@
+// @augment major Rapid Recovery | Doubles healing while crouched.
+// @augment major Siphon Pulse | Damages nearby zombies while crouched.
+// @augment minor Potent Pulse | Adds periodic healing while crouched.
+// @augment minor Prone Recovery | Also heals while prone.
 #using scripts\common\callbacks;
 #using scripts\common\utility;
 #using scripts\mp\common\perks\zombie\zombie_perks;
 #using scripts\mp\playerhealth;
 #using scripts\mp\common\utility\lui_game_event_aggregator;
 #namespace perk_vitality;
-// @augment major Rapid Recovery | Doubles healing while crouched.
-// @augment major Siphon Pulse | Damages nearby zombies while crouched.
-// @augment minor Potent Pulse | Adds periodic healing while crouched.
-// @augment minor Prone Recovery | Also heals while prone.
+
 autoexec vitality_init()
 {
     {}
@@ -29,6 +30,9 @@ function vitality_register_perk()
         {}
         return;
     }
+
+
+    setdvar( @"bo7_cp_off_vitality", "1" );
     def = [];
     def["id"] = "vitality";
     def["creator"] = "Gauty";

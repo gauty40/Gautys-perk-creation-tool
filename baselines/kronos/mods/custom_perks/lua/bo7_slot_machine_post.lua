@@ -1,6 +1,6 @@
--- Slot machine interface. The machine and all rules live on the server (zm_cp_slot_machine.gsc); this only draws.
--- HUD channel page 21 = near + open*2 + spinning*4 + poor*8 + no_target_cooling*16 + spins_this_round*32
--- HUD channel page 22 = spin_id*512 + reel1*64 + reel2*8 + reel3 (spin_id 1..7, 0 = never spun)
+
+
+
 local previous = rawget(_G, "BO7SlotMachine")
 if previous then
     previous.enabled = false
@@ -16,9 +16,9 @@ local GOLD, GREY, RED, WHITE, GREEN = 0xf5c328, 0x9a9aa6, 0xff4a4a, 0xffffff, 0x
 local PANEL_L, PANEL_R, PANEL_T, PANEL_B = 600, 1320, 160, 950
 local REEL, GAP, REEL_T = 150, 20, 290
 local TICK_MS = 70
--- Reel i stops after this many ticks (the last stops at about 2.6 s, when the server pays out).
+
 local STOP_TICKS = { 20, 28, 37 }
--- Payout table shown in the interface (mirrors slot_machine_pay in zm_cp_slot_machine.gsc).
+
 local PAYOUTS = {
     { { 6, 6, 6 }, "MEGA JACKPOT  DOUBLES YOUR ESSENCE", GOLD },
     { { 3, 3, 3 }, "JACKPOT  77,777", GOLD },
@@ -33,7 +33,7 @@ local PAYOUTS = {
     { { 4, 4, 4 }, "YOU GO DOWN", RED },
     { { 7, 7, 7 }, "NEGA JACKPOT  4 ELITES SPAWN", RED },
 }
--- 12 rows from ROW_T, ROW_STEP apart, must end above PANEL_B.
+
 local ROW_T, ROW_STEP, ROW_ICON = 606, 27, 24
 local function get(t, k) if t == nil then return nil end local ok, v = pcall(function() return t[k] end); return ok and v or nil end
 local function decodeSpin(v)
@@ -50,7 +50,7 @@ local function priceText(spins)
     local n = tostring(spins * 5000):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
     return "NEXT SPIN: " .. n .. " ESSENCE"
 end
--- Mirrors slot_machine_pay in zm_cp_slot_machine.gsc: the normal result, plus clover perk cans on top.
+
 local function isPair(x, y) return x == y and x ~= 4 and x ~= CLOVER and x ~= NEGA end
 local function resultText(a, b, c)
     local clovers = (a == CLOVER and 1 or 0) + (b == CLOVER and 1 or 0) + (c == CLOVER and 1 or 0)
@@ -82,13 +82,13 @@ do
     assert(resultText(5, 5, 5) == "9 MYSTERY PERKS!" and resultText(5, 2, 4) == "MYSTERY PERK" and resultText(5, 5, 1) == "3 MYSTERY PERKS"
         and resultText(5, 0, 0) == "+10,000 ESSENCE + MYSTERY PERK" and resultText(5, 1, 0) == "+5,000 ESSENCE + MYSTERY PERK", "clover results")
 end
--- UI sounds (stock aliases from the ZM safe dial and powerup splash). A missing alias just plays nothing.
+
 local SPIN_TICK, REEL_STOP, WIN_SOUND = "evt_zm_safe_dial_turn", "evt_zm_safe_dial_switch", "uin_zm_sat_powerup_splash"
 local function sound(alias)
     local f = get(rawget(_G, "Engine"), "PlaySound")
     if type(f) == "function" then pcall(f, alias) end
 end
--- Esc: is the pause menu open? (same check the stock UI uses)
+
 local function pauseOpen()
     local flow, cod = get(rawget(_G, "LUI"), "FlowManager"), rawget(_G, "CoD")
     local inStack, pauseName = get(flow, "IsInStack"), get(cod, "GetPauseMenuFromCurrentContext")
@@ -96,7 +96,7 @@ local function pauseOpen()
     local ok, open = pcall(function() return inStack(pauseName()) end)
     return ok and open == true
 end
--- Tells the server to close the interface (zm_cp_slot_machine.gsc slot_machine_listen).
+
 local CLOSE_VALUE = 23000
 local function sendClose()
     local f = get(rawget(_G, "Engine"), "NotifyServer")
@@ -222,12 +222,13 @@ local function update(root)
         return
     end
     local near, open, busy, poor, spins, cooling = decodeState(state)
-    -- Build (and touch the custom images) only when the player first walks up to the machine.
+
     if not S.group then
         if not near then return end
         build(root)
+        S.shownCooling, S.lastPoor, S.lastPriceSpins, S.lastBusy = nil, nil, nil, nil
     end
-    -- Esc: hide straight away and keep asking the server to close until it reports closed.
+
     if open and pauseOpen() then
         S.closeWait = (S.closeWait or 0) - 1
         if S.closeWait <= 0 then S.closeWait = 30; sendClose() end
@@ -235,19 +236,25 @@ local function update(root)
     else
         S.closeWait = 0
     end
-    -- No-target cooldown: the machine still works, zombies just keep chasing you.
+
     if cooling ~= S.shownCooling then
         S.shownCooling = cooling
         S.coolText:setText(cooling and "NO TARGET COOLING DOWN: ZOMBIES CAN STILL SEE YOU" or "")
     end
     show(S.prompt, near and not open, "promptShown")
     show(S.group, open, "groupShown")
-    S.price:setText(poor and "NOT ENOUGH ESSENCE" or priceText(spins))
-    S.price:SetRGB(poor and RED or WHITE)
-    S.help:setText(busy and "SPINNING..." or "USE: SPIN     CROUCH / ESC / WALK AWAY: CLOSE AND COLLECT")
+    if poor ~= S.lastPoor or spins ~= S.lastPriceSpins then
+        S.price:setText(poor and "NOT ENOUGH ESSENCE" or priceText(spins))
+        S.price:SetRGB(poor and RED or WHITE)
+        S.lastPoor, S.lastPriceSpins = poor, spins
+    end
+    if busy ~= S.lastBusy then
+        S.help:setText(busy and "SPINNING..." or "USE: SPIN     CROUCH / ESC / WALK AWAY: CLOSE AND COLLECT")
+        S.lastBusy = busy
+    end
     local spinId, a, b, c = decodeSpin(pages[22])
     if S.lastSpin == nil then
-        -- First reading: show the last result without replaying it.
+
         S.lastSpin = spinId
         if spinId > 0 then setReel(1, a); setReel(2, b); setReel(3, c); showResult(a, b, c) end
     elseif spinId ~= S.lastSpin then

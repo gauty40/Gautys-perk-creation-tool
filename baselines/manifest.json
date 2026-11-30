@@ -2,34 +2,34 @@
   "version": 1,
   "files": [
     {
-      "path": "kronos/mods/custom_perks/images/213.png",
-      "url": "baselines/kronos/mods/custom_perks/images/213.png",
-      "sha256": "b13531360a0e54fa0b6c5d2e8d487382c2b2ef6835365eeade5a667e39de34c1"
+      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_black.png",
+      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_black.png",
+      "sha256": "58e5415f1684dfc4dc9af538cb4b930a6d00f77fdb53a3daddfb99b3c2fd8cd9"
     },
     {
-      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_1.png",
-      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_1.png",
+      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_black_and_gold.png",
+      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_black_and_gold.png",
+      "sha256": "5e064dbc55ff71f2661ce58317319c9745987e0d3d4072c383a7f83f2a403798"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_cyan.png",
+      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_cyan.png",
+      "sha256": "35e9a8f0e1dd77853c37bcffd214183bd3f7c1e4c7f0fd641b75481dc143f5bb"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_lime.png",
+      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_lime.png",
+      "sha256": "c26a9d9ed4bfb60b39f4f3483fd0e6b30b8d9dd3f7072620aa8e570d26e85c76"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_purple.png",
+      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_purple.png",
       "sha256": "882a13276a1646f458282583fc21d7ebb143878aa834bd16b3fa207b03f72426"
     },
     {
-      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_2.png",
-      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_2.png",
-      "sha256": "f51af5d086c4d88bd529f3e84362fd3b4f8df797449991b8d2355258292f4ba0"
-    },
-    {
-      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_3.png",
-      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_3.png",
-      "sha256": "3c98221b6ad8ef9bf042eae4ff941ca803b52d2431dbfce920b8f5aeb6d0d156"
-    },
-    {
-      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_4.png",
-      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_4.png",
-      "sha256": "475adce43565625f81d76f774c613a9b0efdbbb69cc310fb2221783b000c3a9d"
-    },
-    {
-      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_5.png",
-      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_5.png",
-      "sha256": "d1fe2443ba47ab13c57fdfd24e58de9e8adf69ca449323af0d3b899c212865af"
+      "path": "kronos/mods/custom_perks/images/gcp_eternal_frame_red.png",
+      "url": "baselines/kronos/mods/custom_perks/images/gcp_eternal_frame_red.png",
+      "sha256": "3f6f81220dfb5c2bb1cb399801be1ff41d2e2a9fd730660487f032e23b2f260b"
     },
     {
       "path": "kronos/mods/custom_perks/images/gcp_pack_d23576c763f353887ea8.png",
@@ -39,7 +39,7 @@
     {
       "path": "kronos/mods/custom_perks/images/gcp_pack_f883fdc65b565e133819.png",
       "url": "baselines/kronos/mods/custom_perks/images/gcp_pack_f883fdc65b565e133819.png",
-      "sha256": "c3b762ef909c47a5783c55515a17c56bd98fefa01cf2bf192780ce6589a73122"
+      "sha256": "fa755594d29462efa71d97ebabe503478616e835a0053f29996300ece18505a8"
     },
     {
       "path": "kronos/mods/custom_perks/images/gcp_perk_blaze_flame.png",
@@ -89,82 +89,107 @@
     {
       "path": "kronos/mods/custom_perks/images/gcp_slot_skull.png",
       "url": "baselines/kronos/mods/custom_perks/images/gcp_slot_skull.png",
-      "sha256": "1fa96ceb5d21689d4f1cfed96733809c5a2dfa12db78dbdec248dd6fab0ba7bb"
+      "sha256": "dc04ab15db800636cb3c2f817332751329dd7e318c9d6098190933edcb65af77"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/gcp_wunderfizz_machine.png",
+      "url": "baselines/kronos/mods/custom_perks/images/gcp_wunderfizz_machine.png",
+      "sha256": "ff4356766494a7b81eff9a5b8e37e12154810e725a686128c44f9573fddc3827"
     },
     {
       "path": "kronos/mods/custom_perks/images/mark_marker.png",
       "url": "baselines/kronos/mods/custom_perks/images/mark_marker.png",
-      "sha256": "970f6cd39955b3356a58679ba3be646d919609575fb6fc2faf15b6e03593730c"
+      "sha256": "19515516a4a85b19cd75650e0456655b0259272be0aa6379653c081308c5e685"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icons_perks_zm_electric_cherry.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icons_perks_zm_electric_cherry.png",
-      "sha256": "79aefcec96155f40037e09e1af16937b3398fa6fdf51e3170f536b2e9ba74c7d"
+      "sha256": "27a5aad01d5258a554317ac6e118043e415d4ac2c413f9c4e0b196cd01d39c3d"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icons_perks_zm_electric_cherry_empty.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icons_perks_zm_electric_cherry_empty.png",
-      "sha256": "17e0b2702681091eaaf343b6778d0d9c13710b69d45df6b0aa9eccd78d5bad52"
+      "sha256": "0a4986bb1c42f310a9e015773326da24c069ace3917de2d73a004f64c7c65a82"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icons_perks_zm_electric_cherry_full.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icons_perks_zm_electric_cherry_full.png",
-      "sha256": "0652645a42dd52566f2bfca1e8baf70b504a2002c70e91a7d0018f96307072c4"
+      "sha256": "9ab84a50d17e89178b47a7d9bad5435b1f0010531f1ed53fc3c3f076b34b85ab"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icons_perks_zm_electric_cherry_half.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icons_perks_zm_electric_cherry_half.png",
-      "sha256": "6be3b61fe45dcdf816148a95cb98fe3fbcb96de2b7cabef9ecfbe4e6b7ac1e82"
+      "sha256": "b776c6cbcf67cafdd018df7b19fa519c453b2d17e17f9c9c674d70eff2dc744c"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icons_perks_zm_hunters_hooch.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icons_perks_zm_hunters_hooch.png",
-      "sha256": "ef3b6acfd840ab21fa41e436ce0e42f407e0ac5d8b104531ab832b9a8080c6ee"
+      "sha256": "692f39d2c615f42d17775e692e6c2cc222c386cdf60893b289b5a98971487cee"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icons_perks_zm_roo_brew.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icons_perks_zm_roo_brew.png",
-      "sha256": "19aaf52935452c5b96df7e16e952ba3707614fe35094299478465480ae9e1645"
+      "sha256": "327d0475bd1b9a9dfe667b5cb49d7e88aa55bda7f0c5fc61b272f59ef75921da"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_blood_wolf_bite.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_blood_wolf_bite.png",
-      "sha256": "ef81f9b5f5c0b38ddef1a1fac5e7378cce1b527b0ece97f66d0d6ef94abf5c9a"
+      "sha256": "1fcc7217b1e5adfc63d0f5817b6c0d0b25acc8bdd76ac00d8431e6edd7656817"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/ui_icon_perks_blood_wolf_bite_empty.png",
+      "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_blood_wolf_bite_empty.png",
+      "sha256": "7fb691cf088a4d24697db44885d6b40c235e7aff8fc8e87c9a3ef4821d2e6617"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_dam_a_nade.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_dam_a_nade.png",
-      "sha256": "af46a43efff6a604709768bd27b8d55a07bd473ab19d5cfceed9e69f26558467"
+      "sha256": "e8ce5398b890f4e6d640e07db1f57f132f99d735399d26354ac2aeadbbbd3bbd"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_ice_cold_cola.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_ice_cold_cola.png",
-      "sha256": "6e75e63d3e25b86e18d9b1688cd0b3778a608651300c1033ddff8daf227b70eb"
+      "sha256": "f3e1e41c523fb8790e0bf8be3ab59d6b6e731949ff6f5272cb8ca9ecd77292de"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_killstreak_kool_aid.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_killstreak_kool_aid.png",
-      "sha256": "1d9dfb21b587e4f2207098e16aae762360ee12dcba0f26ec62ca82eb0199c6b3"
+      "sha256": "998ae2d9ff73589c7dc4b5b271b5e694b184676acf5fc2c7411a9c06fc153e9c"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/ui_icon_perks_killstreak_kool_aid_empty.png",
+      "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_killstreak_kool_aid_empty.png",
+      "sha256": "caadd0a9c9aad21a5b967cd9ac7fa238c9059e32e29e8dac1c3804026ba513de"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_magnet_margarita.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_magnet_margarita.png",
-      "sha256": "20cad082f6bed7a383e711597e7796ac9523f46726fbe463e3a7c16f714ae212"
+      "sha256": "c470d5d0ed0f45939fb67347385eb9a930eef0347862006ceeea2c77a98e12ee"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_nuka_cola.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_nuka_cola.png",
-      "sha256": "bfa838c62af7be311ae2714978113ea48e61225e2e70a157e67e0a299de4b0f0"
+      "sha256": "fa7b4469bdaf46edcd14e531e462964a350c2034e5508992610b4b0afb4837fa"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_pack_a_box.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_pack_a_box.png",
-      "sha256": "95f8fe18130ea8f3827298ad4e560bfae3188c9c645b05cc3705bd430869f71e"
+      "sha256": "55494c13dfb5ed785115b26c73cf1cf428498b803eb3ba09a3ce1467efe88954"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/ui_icon_perks_placeholder - Copy.png",
+      "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_placeholder - Copy.png",
+      "sha256": "6fc352e49bf7562e770ac3a1cb31e202b6b69f7ea97153987b2d3bcc8cc20415"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_placeholder.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_placeholder.png",
-      "sha256": "089853db101e094e4a5b913b9b90e3a76051f2f03bc5e8a775fb58f8e5edbfec"
+      "sha256": "049b931b4916daae30ba455598a7edf94c2bbf85ff2c64db0168c0207b16f908"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/ui_icon_perks_placeholder43.png",
+      "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_placeholder43.png",
+      "sha256": "42512470450e99010984fe99199dcc5ff16b2fb2c28e615e8e7acadbdd811f2c"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_samurais_sake.png",
@@ -172,9 +197,19 @@
       "sha256": "1b25d3b6c1fa7bd6a230e0bfafd5331da317c73bdf897b3aebf510e7c35f676f"
     },
     {
+      "path": "kronos/mods/custom_perks/images/ui_icon_perks_twin_shot.png",
+      "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_twin_shot.png",
+      "sha256": "cea95e6fea4258f187f80f06ebc673b63ba392fad764a0eb44dab41be4f489f5"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/ui_icon_perks_twin_shot_empty.png",
+      "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_twin_shot_empty.png",
+      "sha256": "9c411bb9fbab6d5aa17dca57d64158eb6f952ef8faa528a7851a93ba79545821"
+    },
+    {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_whos_who.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_whos_who.png",
-      "sha256": "832aec2e3b570f0f6194cebcea5baf52503402d21424f2e5ee2b3a7e27232a2b"
+      "sha256": "8e1df902ec05ab0391a24e7704b22e70d6d7c4171272c8e6c206d0fe236d7935"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_widows_wine_2.png",
@@ -184,32 +219,37 @@
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_widows_wine_cooldown.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_widows_wine_cooldown.png",
-      "sha256": "c2e0a89bf55f826e81f9a01001a89b085493cd2dbc7c8eb38a4a68a25d586d05"
+      "sha256": "1a3651e94e31bc13af1fe29f7c0bb46e80be57618f9be15d0d386311dd2030c9"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_zm_axe_shot.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_zm_axe_shot.png",
-      "sha256": "0aee36903e44446d2c6ce760afc1048bd58dec5205b9447d862e30d22fbfa73c"
+      "sha256": "a3a707d709c3b12136b8fcce8944d7d3df09fd6dff5286d8616eb679e502d729"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_zm_banana_colada.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_zm_banana_colada.png",
-      "sha256": "9a13f6e8b31a69635ba1b68b9809eca6659b37bebe2822aa19cbf9fa382f337d"
+      "sha256": "01790ab029036c9eeefac05f9d697a795b2493cc2a512363c2cbfe0c520ae465"
+    },
+    {
+      "path": "kronos/mods/custom_perks/images/ui_icon_perks_zm_banana_colada_empty.png",
+      "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_zm_banana_colada_empty.png",
+      "sha256": "858d8030772c39ebfa9bec6d5821207f54bfe9ede7482d28e60640fcabdbe7ba"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_zm_bandolier.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_zm_bandolier.png",
-      "sha256": "bb14e327a002d2568ee927f2999153f23a793c39ccab8d91196a53ccb63765b7"
+      "sha256": "4a6d75eb1af06db6b2b9f2ea2377cebcbf7903565f3b280a64f78f05f1064ae7"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_zm_blaze_phase.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_zm_blaze_phase.png",
-      "sha256": "aa020aa136cb255eb7c00504a8dead9cbc105cc9abf0ba5375912a9a600e366c"
+      "sha256": "6968b07400438c758e4ed308dbfd6fd93712369e7cb31a470040ca976c9b83f3"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_zm_custom.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_zm_custom.png",
-      "sha256": "2adc54ff8d11463851a3fe9f124f47f3614589b9a267be49a67527e33de8fed9"
+      "sha256": "9bf0dd5542c4e7b9efee693fc617ae6b1ac6c5a36767e6921c38594533c2b423"
     },
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_zm_Gautys_Gold.png",
@@ -219,7 +259,7 @@
     {
       "path": "kronos/mods/custom_perks/images/ui_icon_perks_zm_tortoise.png",
       "url": "baselines/kronos/mods/custom_perks/images/ui_icon_perks_zm_tortoise.png",
-      "sha256": "b2e397811b44e509677d979a6f2e3c6e1f22986251fa9eb2e8b396c2aab1a2a8"
+      "sha256": "c94f4a06ce7d46e44abe0443fe9acc0b875683190bf527806395205c9213c2ab"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_blood_wolf_luna_post.lua",
@@ -227,14 +267,19 @@
       "sha256": "8e50195ddca00d45555b0ab2889b79607c78771d2530aa9794e6f8b9c4673ad7"
     },
     {
+      "path": "kronos/mods/custom_perks/lua/bo7_classic_wunderfizz_post.lua",
+      "url": "baselines/kronos/mods/custom_perks/lua/bo7_classic_wunderfizz_post.lua",
+      "sha256": "f3b30d05216b05cd79fecb1b898ab9fb1fff37fc8bb840b61c6e8fd3b0edd6ce"
+    },
+    {
       "path": "kronos/mods/custom_perks/lua/bo7_custom_perks_persist_post.lua",
       "url": "baselines/kronos/mods/custom_perks/lua/bo7_custom_perks_persist_post.lua",
-      "sha256": "3d7759019db2808e5a774548f8da79327743247a1c732734e9e08266dc13c193"
+      "sha256": "dc80af1f8d5e8a5e527585a49d30f86c0d586a703c90c09b839f159bc4ab13d3"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_custom_perks_post.lua",
       "url": "baselines/kronos/mods/custom_perks/lua/bo7_custom_perks_post.lua",
-      "sha256": "d50581ff953f1f8093dfe229c44ddb2637806c03dc9656ae4274e01b428b43f9"
+      "sha256": "515959aba903f43292f0ef8e55caf723cd528ddb1307b228a09f89ca5cf00e31"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_custom_perk_pack_assets_post.lua",
@@ -244,17 +289,17 @@
     {
       "path": "kronos/mods/custom_perks/lua/bo7_custom_perk_toggles_post.lua",
       "url": "baselines/kronos/mods/custom_perks/lua/bo7_custom_perk_toggles_post.lua",
-      "sha256": "2535499bb2afac163728250002e3be2343ed7086a22856ee911a8bd1de4e5022"
+      "sha256": "2ce52127971d01964fbfb774e0e99f88164a570a3d5575c38edb62ad98464c29"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_eternal_frame_packs_post.lua",
       "url": "baselines/kronos/mods/custom_perks/lua/bo7_eternal_frame_packs_post.lua",
-      "sha256": "e603301693c6660f032d51cd19710878e64e55756584148bdad4d954a6765276"
+      "sha256": "d18bc6c835eb558d8a5d33888ce0dc38419a07bb4166433d274c6891845f46e9"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_gold_machine_hint_post.lua",
       "url": "baselines/kronos/mods/custom_perks/lua/bo7_gold_machine_hint_post.lua",
-      "sha256": "01dfbb191dff12523606946f24fd49b7353d07cb6cfafea2c36de00fdad491e9"
+      "sha256": "c0d8111de56fde9012ca5c8fd962640e89392a2356947666b055b49293b9a674"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_hunters_marker_post.lua",
@@ -269,7 +314,7 @@
     {
       "path": "kronos/mods/custom_perks/lua/bo7_slot_machine_post.lua",
       "url": "baselines/kronos/mods/custom_perks/lua/bo7_slot_machine_post.lua",
-      "sha256": "cc942901f27f6f82f495da5222372c2b6fc91957a679ec5cb7808cb3712ef290"
+      "sha256": "a12c761669705411f3aca17b8e23ae541c62438af5ea9414444e77e5834cbb1f"
     },
     {
       "path": "kronos/mods/custom_perks/lua/bo7_vitality_icon_post.lua",
@@ -284,27 +329,27 @@
     {
       "path": "kronos/mods/custom_perks/mod.json",
       "url": "baselines/kronos/mods/custom_perks/mod.json",
-      "sha256": "d3388736ffe4591722166a4253f1c2335a1327278dc00337d51718c6c8aeccc7"
+      "sha256": "7754febbf5ebd69841c7e31c2e90910b91297f5c8839eec415218131d1b36017"
     },
     {
       "path": "kronos/mods/custom_perks/README.txt",
       "url": "baselines/kronos/mods/custom_perks/README.txt",
-      "sha256": "4194910ac28e91dc7617e1cbe13937c91e3ad75e42a7ea124cf8662d8ff0e1a6"
+      "sha256": "c34e35e5cf5c7da61ff2a1acaec7729b366916a85bbe4703e4f8ef4ca8d79782"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_axe.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_axe.gsc",
-      "sha256": "c6d203031b123764fe5af36472b2dd3ff9d1599b52bc73115913d52c62d7e505"
+      "sha256": "284cd8799fc6722b0f2ead7c79ff2a20581fdc97f898e5423fdece4409488b29"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_banana_colada.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_banana_colada.gsc",
-      "sha256": "3bd2a8374af1b4a2039de32f24281915103e71c303540116b3a8eb8a43632e07"
+      "sha256": "448292969054a19e4edf5440b252e2dc29847ecf221b8713f6653a52736bc023"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_bandolier.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_bandolier.gsc",
-      "sha256": "23f8e8a62d8a3eeec525cacef95ceee0d230cbe97a4d552df284714dfdfb27ea"
+      "sha256": "6b5d4f6be7b418781de7c66ec86927026f46ff8bf870f2f02e0a207c6fa65fdf"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_blaze_phase.gsc",
@@ -314,42 +359,42 @@
     {
       "path": "kronos/mods/custom_perks/scripts/perk_blood_wolf_bite.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_blood_wolf_bite.gsc",
-      "sha256": "80cb3c6c8326452f37d6c9e5f24a3d82f733187dedcf9a42ed3107f781f6de28"
+      "sha256": "2e9c9ddbbb7bf7a38fcfe87d7652820c71658ea964f56013e0370f547ed2c57e"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_bull_ice_blast.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_bull_ice_blast.gsc",
-      "sha256": "7f0775525278a901b2dc976bca0f9f60a7b2a66dcbd59fc6ea99f908e13712bf"
+      "sha256": "a9ecff0b39f25f46ec3d4d80c0f3c1f87352a3034dab6715352bcbcec81c3e1d"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_dam_a_nade.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_dam_a_nade.gsc",
-      "sha256": "639b21b56ae48b000b2efc4b69bc45f6ff84b66bb8feec7d310f5d60ff6e5adb"
+      "sha256": "58a90e0eb2fcc37dcc45e86ba6eaa1634b0fd73f9e83873eadb15bbed85dc278"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_electric_cherry.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_electric_cherry.gsc",
-      "sha256": "6aac80525250eeffa6ddeecaf629cea513125f6b2da465626fb7f36e6459a901"
+      "sha256": "66f49ee1d945d6bac2025478d7dc911dd17813ec5730a6218ab34f1062cb09f2"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_gautys_gold.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_gautys_gold.gsc",
-      "sha256": "9b71be72a6270d2557fae57a4ec32f4b1227a3c58b724a0f38d8dd20e86bc238"
+      "sha256": "5f7038ede31cdd4b6b4672bd8448b30538d65b2742aa4b2c1ce2ca16d1763fb6"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_hunters_mark.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_hunters_mark.gsc",
-      "sha256": "58b0cd4ea0e476a5d5ba35ba981dff0e82a9f1c499fad2981b0913d13c5a75b3"
+      "sha256": "363362033dd54ea84f583f1bc1bd1c8c101eb5aab96d4b345dc0886c4b0828de"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_jug2.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_jug2.gsc",
-      "sha256": "6852a2be4dbc0bec3d46bae7606f9364a038fe19ce3c104bdb59ab3cd994e682"
+      "sha256": "9e7f4c1d2ecb69aa4d4a4db9b17a107c82dd7e1f5fe5e138bef44b256436af27"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_killstreak_kool_aid.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_killstreak_kool_aid.gsc",
-      "sha256": "9948603a1a702161aefd9467f59164a13d7f8597bf17a5a4ed1a33c5fb95eb75"
+      "sha256": "7e153fd3eb318fd264e9ff903787e202605eca7b47b17b8e7fc7cffa59be861a"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_magnet_margarita.gsc",
@@ -364,7 +409,7 @@
     {
       "path": "kronos/mods/custom_perks/scripts/perk_pack_a_box.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_pack_a_box.gsc",
-      "sha256": "0b9c6a401eb15597bc87a3070ba84b4460f4abcb8b4a031573b6b801ef397c03"
+      "sha256": "9353bbc4832b7cdd141e5d91e704993f0062ba4156c86420e8ca539a5fe022a1"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_samurais_sake.gsc",
@@ -374,37 +419,37 @@
     {
       "path": "kronos/mods/custom_perks/scripts/perk_tortoise.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_tortoise.gsc",
-      "sha256": "d19859005e6235c6ef55ff64913081984d04727fc5bf668db555bd62af3b4631"
+      "sha256": "4d8b05f64f462db50558191db4b4fb00dd2f942d5792ebb8b8425cd3978d2a2d"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_twin_spirit.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_twin_spirit.gsc",
-      "sha256": "de9edf9a56cffb69afede6296a109919a80eb496d27945df22a9021cc321a1cb"
+      "sha256": "896f73fa58d21d44cc02c0eb17984da2327ae04f429ffb977fb682f88e348ee8"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_vitality.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_vitality.gsc",
-      "sha256": "e97bb6927a7c85cb57bc1571c5515fb08f76406874dcadc55e0553fb36004a61"
+      "sha256": "273bfd7c1714378f465e233f40f65e8275925e0b56bac6271a4d4e65327b99b0"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/perk_whos_who.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/perk_whos_who.gsc",
-      "sha256": "ffce143581b04793267a7ac9d49698eb8139fe73b02b93249bb6bd050ff08a7d"
+      "sha256": "8ef939e539ad370bfd5f6c2cfb377159e62319a450a8e790bd70a06a5e94c1a1"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/zm_cp_custom_perks.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/zm_cp_custom_perks.gsc",
-      "sha256": "efa57e4ceb7b9669ce9974b6cffa0437fc3eab31782a9408e9550039c91a3bad"
+      "sha256": "4a6fb24dfdee693f1791eaf7846d5cb6bc37a0d2f9a7e23c91df67825c2af79a"
     },
     {
       "path": "kronos/mods/custom_perks/scripts/zm_cp_slot_machine.gsc",
       "url": "baselines/kronos/mods/custom_perks/scripts/zm_cp_slot_machine.gsc",
-      "sha256": "46cdb7c6a402ee7284f6b059e0287506fa19fcce9c9ed3bee5e5af91e2480b2b"
+      "sha256": "4ba2212ba3338ece8c51d262009ef66b1ada6859c0a8afeb48710cd2729ca188"
     },
     {
       "path": "MAKE_A_PERK.txt",
       "url": "baselines/MAKE_A_PERK.txt",
-      "sha256": "a9df5d9182e7f9c8b8835006c3b684e2df1b1c1aa297ab91f4cce0a26fb7f42a"
+      "sha256": "7f954bcb08bbcb54b5a29eba75b49e23fef1e3586ab8d90006fed024fdd8c173"
     },
     {
       "path": "perk_template.gsc.template",

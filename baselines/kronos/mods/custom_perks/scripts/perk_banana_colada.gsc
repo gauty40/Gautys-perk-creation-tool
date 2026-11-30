@@ -1,11 +1,13 @@
 // @augment major Slick Slide | Slides are 15% faster and go 50% further.
-// @augment major Peel Out | Sliding into zombies knocks them over.
+// @augment major Peel Out | Sliding into zombies kills them.
 // @augment major Toxic Spill | Slipped zombies are poisoned for 5 seconds.
 // @augment minor Long Spill | The trail lasts twice as long (20 seconds).
 // @augment minor Wide Spill | The trail is 50% wider.
 // @augment minor Potent Peel | Slips deal 15% of max health instead of 10%.
 // @augment minor Slide Rush | Move 10% faster for 3 seconds after a slide.
 // @augment minor Quick Spill | Reduce the trail cooldown from 15 seconds to 10 seconds.
+
+
 #using scripts\common\ai\aitypes\shared\zombie\zombie_knockdown;
 #using scripts\common\utility;
 #using scripts\mp\common\perks\zombie\zombie_perks;
@@ -95,9 +97,16 @@ function banana_colada_slide_watch()
         self.bc_slide_on = true;
         self banana_colada_slick_slide();
         if (!istrue(self.bc_trail_active)) continue;
+
         if ( ( self.cp_banana_colada_major ?? 0 ) == 2 )
         {
-            foreach ( zombie in getaiarrayinradius( self.origin, 56 ) ) zombie banana_colada_slip( self, self.origin );
+            foreach ( zombie in getaiarrayinradius( self.origin, 56 ) )
+            {
+                if ( !isagent( zombie ) || !isalive( zombie ) || zombie.team === self.team ) continue;
+                if ( !isdefined( zombie.aicategory ) || zombie.aicategory == "normal" )
+                    zombie dodamage( zombie.health + 1, zombie.origin, self, self, "MOD_IMPACT", "<explicitweaponnone>", "none", undefined, 65536 );
+                else zombie banana_colada_slip( self, self.origin );
+            }
         }
         if ( isdefined( self.bc_slide_last ) && distance2d( self.origin, self.bc_slide_last ) < 40 ) continue;
         self.bc_slide_last = self.origin;

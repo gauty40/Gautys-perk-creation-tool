@@ -5,6 +5,8 @@
 // @augment minor Wide Impact | Slam radius 30% larger.
 // @augment minor Deep Freeze | The freeze lasts 5 seconds instead of 3.
 // @augment minor Frostbite | Frozen zombies take 2% of their max health every second.
+
+
 #using scripts\common\ai\aitypes\shared\zombie\zombie_utils;
 #using scripts\common\status_effects\effect_slow;
 #using scripts\common\utility;

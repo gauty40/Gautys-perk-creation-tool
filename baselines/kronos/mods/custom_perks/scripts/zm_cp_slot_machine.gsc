@@ -7,42 +7,33 @@
 #using scripts\mp\mp_agent;
 #using scripts\mp\common\perks\zombie\zombie_perks;
 #namespace zm_cp_slot_machine;
-// Slot machine you walk up to (Ashes only for now, at the spot Gauty's Gold's machine used).
-// USE opens the slot interface (bo7_slot_machine_post.lua); USE again spins; walking away closes it.
-// First spin each round is free, then 5000, 10000, 15000... resetting every round.
-// HUD channel pages (sent by cp_hud_page_cycle in zm_cp_custom_perks.gsc):
-//   page 21 = near + open * 2 + spinning * 4 + poor * 8 + no_target_cooling_down * 16 + spins_this_round * 32   (max 3231)
-//   page 22 = spin_id * 512 + reel1 * 64 + reel2 * 8 + reel3, spin_id 1..7 (0 = never spun; max 4095)
-// Symbols: 0 cherry, 1 bell, 2 bar, 3 seven, 4 skull, 5 clover, 6 mega (x2 gem), 7 nega (upside-down 7).
-// Payouts are mirrored in the Lua payout table.
+
 function slot_machine_spots()
 {
     slot_machine_add( "zm_sat_firefly", ( 25013.5, -84.999, 422.078 ), 90 );
 }
 function slot_machine_weights()
 {
-    // Chance out of 1000 for each symbol on each reel: cherry, bell, bar, seven, skull, clover, mega, nega.
-    // Three of a kind: jackpot (sevens) 80^3 = about 1 in 1950, mega 75^3 = about 1 in 2370 (slightly rarer),
-    // nega 70^3 = about 1 in 2900.
+
     return [ 270, 210, 165, 80, 100, 30, 75, 70 ];
 }
-// DEBUG: opening the machine while crouched makes every spin of that session a nega jackpot. Set to 0 to turn off.
+
 function slot_machine_debug_crouch_jackpots()
 {
-    return 1;
+    return 0;
 }
-// Elite types the nega jackpot can spawn; the ones not loaded on the current map are skipped.
+
 function slot_machine_elite_subclasses()
 {
-    // Callisto is the elite Ashes' own elite rounds use (zmroundspawning zm_sat_firefly).
+
     return [ "zombie_callisto", "zombie_amalgam", "zombie_abom", "zombie_mangler" ];
 }
-// Seconds the reels spin in the interface; the payout lands when the last reel stops.
+
 function slot_machine_spin_seconds()
 {
     return 2.6;
 }
-// Seconds after closing the interface before opening it gives no-target again (the machine itself has no cooldown).
+
 function slot_machine_cooldown_seconds()
 {
     return 30;
@@ -74,20 +65,26 @@ function slot_machine_start()
 {
     level endon( #"game_ended" );
     level utility::flag_wait( "StartGameTypeCallbackFinished" );
+
+    if ( getdvarint( @"bo7_cp_slot_machine", 0 ) != 1 )
+    {
+        slot_machine_status( "slot machine disabled (bo7_cp_slot_machine 0)" );
+        return;
+    }
     slot_machine_spots();
     if ( !isdefined( level.slot_origin ) )
     {
         slot_machine_status( "no slot machine on " + level.mapname );
         return;
     }
-    // Same timing as the custom perk machines: map scriptables are ready well after the first spawn.
+
     while ( level.players.size == 0 )
     {
         wait 1;
     }
     wait 16;
-    // The armory (arsenal) is a script_model with an xmodel, not a standalone scriptable (arsenal.gsc
-    // init_arsenal_machine), so copy the model off one of the map's own armories; only map-loaded models render.
+
+
     level.slot_model = undefined;
     if ( isarray( level.a_s_arsenal_locations ) )
     {
@@ -105,10 +102,10 @@ function slot_machine_start()
     level.slot_ent.angles = level.slot_angles;
     slot_machine_status( "machine spawned: " + isdefined( level.slot_ent ) + ", model not set" );
     level thread slot_machine_use_loop();
-    // Own thread so a bad model or missing part state can't stop the machine from working.
+
     level thread slot_machine_dress();
 }
-// Armory model with the same powered-on idle look enable_arsenal gives the real one.
+
 function slot_machine_dress()
 {
     level.slot_ent setmodel( level.slot_model );
@@ -151,8 +148,8 @@ function slot_machine_use_loop()
                 player thread slot_machine_listen();
             }
             player.slot_near = isalive( player ) && !istrue( player.inlaststand ) && distance( player.origin, level.slot_origin ) <= slot_machine_use_radius();
-            // Walking away or crouching closes the interface (Esc closes it through slot_machine_listen).
-            // Crouch only counts when it starts while open, so opening it already crouched (jackpot debug) doesn't shut it.
+
+
             player.slot_crouch_now = player getstance() == "crouch";
             if ( !player.slot_near || ( player.slot_crouch_now && !istrue( player.slot_crouch_was ) ) )
             {
@@ -174,8 +171,8 @@ function slot_machine_use_loop()
                     player slot_machine_try_spin();
                 }
             }
-            // Zombies ignore the player while the interface is open, unless no-target is on cooldown.
-            // Closing the interface after a no-target session starts the 30 s cooldown, so it can't be a safe spot.
+
+
             if ( istrue( player.slot_open ) && !istrue( player.slot_was_open ) && !player.slot_cooling )
             {
                 player val::set( "slot_machine", "ignoreme", 1 );
@@ -194,7 +191,7 @@ function slot_machine_use_loop()
         }
     }
 }
-// The Lua sends 23000 on the perk_choice_purchase channel when the pause menu (Esc) opens over the interface.
+
 function slot_machine_listen()
 {
     self endon( #"disconnect" );
@@ -249,7 +246,7 @@ function slot_machine_spin()
         self.slot_r2 = 4;
         self.slot_r3 = 4;
     }
-    // Jackpot debug (opened crouched): every spin is a nega jackpot.
+
     if ( istrue( self.slot_debug_jackpots ) )
     {
         self.slot_r1 = 7;
@@ -262,8 +259,8 @@ function slot_machine_spin()
     self.slot_busy = false;
     self slot_machine_pay();
 }
-// Fireworks at the machine's base on a win; a jackpot gets a longer show with bursts overhead.
-// Fireworks wait with the rewards: the biggest win since the last payout sets the length (bursts are 0.6 s apart).
+
+
 function slot_machine_owe_fireworks( n_bursts )
 {
     self.slot_owed_fireworks = int( max( self.slot_owed_fireworks ?? 0, n_bursts ) );
@@ -284,8 +281,8 @@ function slot_machine_load_fx()
     level._effect[ "slot_fireworks_ground" ] = loadfxasset( "vfx_sat_zm_weapons_fireworks_ground" );
     level._effect[ "slot_fireworks_burst" ] = loadfxasset( "vfx_sat_zm_weapons_fireworks_burst_ch_yellow" );
 }
-// Payouts (keep in sync with PAYOUTS / resultText in bo7_slot_machine_post.lua). Minimum win 5000, jackpot 77777.
-// Clovers pay on top of the normal result: one clover = a mystery perk can, two = three cans, three = nine cans.
+
+
 function slot_machine_pay()
 {
     self.slot_clovers = ( self.slot_r1 == 5 ? 1 : 0 ) + ( self.slot_r2 == 5 ? 1 : 0 ) + ( self.slot_r3 == 5 ? 1 : 0 );
@@ -310,7 +307,7 @@ function slot_machine_pay()
             self slot_machine_essence( 77777 );
             return;
         }
-        // Mega jackpot: pays your current essence again (doubling it), counted the moment the reels stop.
+
         if ( self.slot_r1 == 6 )
         {
             self slot_machine_owe_fireworks( 12 );
@@ -320,14 +317,14 @@ function slot_machine_pay()
             else self thread slot_machine_deliver();
             return;
         }
-        // Nega jackpot: the interface shuts and four elites spawn around the player.
+
         if ( self.slot_r1 == 7 )
         {
             self.slot_open = false;
             self thread slot_machine_nega();
             return;
         }
-        // Every triple except skulls is a win.
+
         if ( self.slot_r1 != 4 ) self slot_machine_owe_fireworks( 4 );
         if ( self.slot_r1 == 2 )
         {
@@ -349,7 +346,7 @@ function slot_machine_pay()
         self slot_machine_down();
         return;
     }
-    // Any two matching symbols other than skulls or clovers (a clover pair pays perk cans above).
+
     if ( slot_machine_is_pair( self.slot_r1, self.slot_r2 ) || slot_machine_is_pair( self.slot_r2, self.slot_r3 ) || slot_machine_is_pair( self.slot_r1, self.slot_r3 ) )
     {
         self slot_machine_owe_fireworks( 4 );
@@ -364,17 +361,12 @@ function slot_machine_pay()
     }
     if ( self.slot_clovers == 0 ) slot_machine_status( "no win" );
 }
-// Pairs of skulls, clovers or negas don't pay 10,000 (a mega pair does).
+
 function slot_machine_is_pair( a, b )
 {
     return a == b && a != 4 && a != 5 && a != 7;
 }
-// Nega jackpot: four elites spawn on the navmesh in a ring about 220 units around the player, one every 0.4 s,
-// a second after the interface closes. Types come from slot_machine_elite_subclasses (only ones loaded on this map).
-// Everything lives in self.slot_nega_* fields, not locals or a foreach variable: some script locals read back
-// undefined in this build. Spawning uses mp_agent::spawnnewagentaitype (what Blood Wolf Bite's wolves use, known to
-// work) and falls back to the shared spawn function. The zombie team comes from level.zombie_team, else from a live
-// zombie. Each step reports into the bo7_cp_slot_machine_runtime dvar (type it in the console after a nega jackpot).
+
 function slot_machine_nega()
 {
     self endon( #"disconnect" );
@@ -394,7 +386,7 @@ function slot_machine_nega()
         }
         self.slot_nega_i = self.slot_nega_i + 1;
     }
-    // No elite loaded on this map: heavy armoured zombies instead, so the nega jackpot always does something.
+
     if ( self.slot_nega_types.size == 0 )
     {
         self.slot_nega_type = getaitypefromsubclass( "zombie_base_armored_heavy" );
@@ -439,9 +431,7 @@ function slot_machine_nega()
     playsoundatpos( self.origin, #"prj_ammomod_fireworks_impact" );
     slot_machine_status( "nega: " + self.slot_nega_spawned + "/4 spawned, team " + self.slot_nega_team + ", types: " + self.slot_nega_names );
 }
-// Three skulls: lethal damage, so the game puts the player into last stand like any other down.
-// The damage filter (damage.gsc filterdamage) drops damage with no attacker unless it is MOD_FALLING,
-// so try falling damage, then self-inflicted, then the nearest zombie, until the player is down.
+
 function slot_machine_down()
 {
     self endon( #"disconnect" );
@@ -475,12 +465,12 @@ function slot_machine_down()
     }
     slot_machine_status( "three skulls: down attempt " + self.slot_down_try + ", in last stand " + istrue( self.inlaststand ) + ", alive " + isalive( self ) );
 }
-// DEBUG: percent chance a spin is forced to three skulls. Set to 0 for normal odds.
+
 function slot_machine_debug_skull_chance()
 {
     return 0;
 }
-// Rewards are held until the player closes the interface, then paid out 1 second later (slot_machine_deliver).
+
 function slot_machine_essence( amount )
 {
     self.slot_owed_essence = ( self.slot_owed_essence ?? 0 ) + amount;
@@ -520,7 +510,7 @@ function slot_machine_deliver()
         self.slot_owed_streaks = self.slot_owed_streaks - 1;
         self slot_machine_give_killstreak();
     }
-    // Fireworks go off just before anything flies out of the machine, and keep going while it lands.
+
     if ( ( self.slot_owed_fireworks ?? 0 ) > 0 )
     {
         level thread slot_machine_fireworks( self.slot_owed_fireworks );
@@ -540,10 +530,7 @@ function slot_machine_deliver()
         self slot_machine_pay_essence( self.slot_paying );
     }
 }
-// Mystery perk cans fly out of the machine the same way the vials do. The item is the stock random-perk can
-// (itemspawnentry:zm_sat_item_perk_random, the "mystery" can the Easter eggs reward); picking it up gives a random perk.
-// It's looked up by name at payout time, not written into the script as an asset reference (suspected of hanging
-// the map load), and if this map has no such item the winner gets a random perk directly instead.
+
 function slot_machine_spit_perk_cans( n_cans, e_winner )
 {
     level endon( #"game_ended" );
@@ -559,7 +546,7 @@ function slot_machine_spit_perk_cans( n_cans, e_winner )
     s.opts.timedcleanupdisabled = 1;
     s.spawned = 0;
     s.left = n_cans;
-    // Plain while loop: a for loop counting on a struct field (s.i++) is the prime suspect for a map-load hang.
+
     while ( s.left > 0 )
     {
         s.left = s.left - 1;
@@ -576,7 +563,7 @@ function slot_machine_spit_perk_cans( n_cans, e_winner )
     }
     slot_machine_status( "mystery perks: " + s.spawned + " of " + n_cans + " spawned as cans, the rest given directly" );
 }
-// Same award as Killstreak Kool-Aid; a full killstreak slot gets 5000 essence instead.
+
 function slot_machine_give_killstreak()
 {
     if ( isdefined( self.streakdata ) && isdefined( self.streakdata.streaks ) && isdefined( self.streakdata.streaks[ 1 ] ) && self.streakdata.streaks[ 1 ].available === 1 )
@@ -598,11 +585,7 @@ function slot_machine_give_killstreak()
     self killstreaks::awardkillstreak( level.slot_streaks[ randomint( level.slot_streaks.size ) ], "other", undefined, undefined, undefined, 1 );
     slot_machine_status( "gave a killstreak" );
 }
-// Essence winnings fly out of the machine as vials, the way the Scarab piano Easter egg spits out its essence.
-// A vial always pays its own item's fixed value when picked up (the plain large vial 600, the _2300 one 2300),
-// whatever count it's spawned with, times double points. So a payout is split into vial types that add up to it
-// exactly, biggest first: 10000 = 5 x 2000, 77777 = 38 x 2000 + 1000 + 500 + 200 + 77 paid directly (no vial is
-// worth less than 100). All of these vials are in the Zombies item list, so they exist on every map.
+
 function slot_machine_vial_types()
 {
     return [
@@ -613,7 +596,7 @@ function slot_machine_vial_types()
         [ 100, %"itemspawnentry:zm_t10_item_essence_small" ]
     ];
 }
-// Most vials one payout throws out (60 x 2000 = 120,000).
+
 function slot_machine_max_vials()
 {
     return 60;
@@ -625,7 +608,7 @@ function slot_machine_pay_essence( amount )
 function slot_machine_spit_vials( amount, e_winner )
 {
     level endon( #"game_ended" );
-    // A struct per payout so two players being paid at once don't share counters.
+
     s = spawnstruct();
     s.left = amount;
     s.count = 0;
@@ -639,8 +622,8 @@ function slot_machine_spit_vials( amount, e_winner )
     s.opts.optionaloverridegroundfloat = 2;
     s.opts.gravityarcstartorigin = s.from;
     s.opts.totalspawnquantity = int( amount / 2000 ) + 4;
-    // Plain while loop on struct fields (a for loop with s.i++ was suspected of hanging a map load).
-    // At most slot_machine_max_vials() vials; anything past that (a big mega jackpot) is paid directly below.
+
+
     while ( s.t < s.types.size && s.count < slot_machine_max_vials() )
     {
         if ( s.left < s.types[ s.t ][ 0 ] )
@@ -653,7 +636,7 @@ function slot_machine_spit_vials( amount, e_winner )
         s.count = s.count + 1;
         wait 0.08;
     }
-    // Under 100 left (no vial that small), or over the vial cap: the rest goes straight to the winner.
+
     if ( s.left > 0 && isdefined( e_winner ) )
     {
         e_winner currency::add_currency_amount( #"essence", s.left );

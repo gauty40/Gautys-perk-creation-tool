@@ -1,4 +1,23 @@
+// @coop_sync bandolier 8000
+// @coop_sync gautys_gold 4000 (generic decode: any major/minor/bonus)
+// @coop_sync tortoise 7000
+// @coop_sync vitality 5000
+// @coop_sync jug2 10000 (generic decode: any major/minor/bonus)
+// @coop_sync blaze_phase 12000 (generic decode: any major/minor/bonus)
+// @coop_sync magnet_margarita 13000 (generic decode: any major/minor/bonus)
+// @coop_sync banana_colada 14000 (generic decode: any major/minor/bonus)
+// @coop_sync dam_a_nade 15000 (generic decode: any major/minor/bonus)
+// @coop_sync pack_a_box 16000 (generic decode: any major/minor/bonus)
+// @coop_sync blood_wolf_bite 17000 (generic decode: any major/minor/bonus)
+// @coop_sync bull_ice_blast 18000 (generic decode: any major/minor/bonus)
+// @coop_sync axe_shot 19000 (generic decode: any major/minor/bonus)
+// @coop_sync killstreak_kool_aid 20000 (generic decode: any major/minor/bonus)
+// @coop_sync whos_who 22000 (generic decode: any major/minor/bonus; 21000-21999 belongs to Ring of Fire)
+// @coop_sync twin_spirit 26000 (generic decode; 23000 slot machine close, 24100/24200 Golden Forge/Classic Bank close)
+// @coop_sync hunters_mark 11000 (generic decode: any major/minor/bonus)
+// @coop_sync electric_cherry 6000 (generic decode: any major/minor/bonus)
 #using scripts\mp\perk_machines;
+#using scripts\mp\loot\common_item;
 #using script_aa3bac81ad4fc8e;
 #using scripts\common\callbacks;
 #using scripts\common\utility;
@@ -42,6 +61,7 @@ autoexec cp_custom_perks_init()
     level callback::add( #"player_spawned", &cp_sync_manifest_on_spawn );
     setdvar( @"bo7_cp_machine_runtime", "loaded, waiting for a player to spawn" );
     level callback::add( #"player_spawned", &cp_machine_on_spawn );
+    level thread cp_qol_watch();
     level thread cp_native_toggle_init();
     level thread cp_wunderfizz_override();
     level thread cp_perk_limit_override();
@@ -266,7 +286,7 @@ function cp_register( def )
     }
     id = def[ "id" ];
     code = int( def[ "code" ] );
-    if ( !isstring( id ) || code < 1 || code > 249 )
+    if ( !isstring( id ) || code < 1 || code > 2299 )
     {
         {}
         return false;
@@ -364,6 +384,9 @@ cp_restore_saved_settings()
     level.cp_rs_names[74] = @"bo7_cp_whos_who_pick";
     level.cp_rs_names[75] = @"bo7_cp_off_samurais_sake";
     level.cp_rs_names[76] = @"bo7_cp_off_twin_spirit";
+    level.cp_rs_names[77] = @"bo7_cp_twin_spirit_pick";
+    level.cp_rs_names[78] = @"bo7_cp_wf_eternal";
+    setdvar( @"bo7_cp_wf_eternal", "0" );
     setdvar( @"bo7_cp_perkaholic_classic", "0" );
     setdvar( @"bo7_cp_classic_wunderfizz", "0" );
     setdvar( @"bo7_cp_classic_perk_cost", "0" );
@@ -470,7 +493,7 @@ function cp_classic_init()
 {
     level endon( #"game_ended" );
     level utility::flag_wait_all( "StartGameTypeCallbackFinished", "zombie_perks_init_complete" );
-    level.cp_classic_wf = getdvarint( @"bo7_cp_classic_wunderfizz", 0 ) == 1;
+    level.cp_classic_wf = getdvarint( @"bo7_cp_classic_wunderfizz", 0 ) >= 1;
     level.cp_classic_cost = getdvarint( @"bo7_cp_classic_perk_cost", 0 ) == 1;
     if ( level.cp_classic_cost )
     {
@@ -484,11 +507,15 @@ function cp_classic_init()
         level thread cp_classic_wf_pricing_init();
         {}
     }
-    if ( !level.cp_classic_wf )
+
+    level.cp_wf_eternal = getdvarint( @"bo7_cp_wf_eternal", 0 ) == 1;
+    if ( !level.cp_classic_wf && !level.cp_wf_eternal )
     {
         return;
     }
     {}
+    level.cp_classic_wf_ents = [];
+    if ( level.cp_classic_wf ) level thread cp_classic_wf_melee_watch();
     while ( true )
     {
         if ( isdefined( level.interacts ) && isdefined( level.perk_machine_func ) && isdefined( level.perk_machine_func[ "on_use_choice" ] ) )
@@ -502,12 +529,117 @@ function cp_classic_init()
                 if ( ent.interact_use_callbacks[ 0 ] == level.perk_machine_func[ "on_use_choice" ] )
                 {
                     ent.cp_classic_wf = true;
-                    ent interaction::set_interact_use_callback( &cp_classic_wunderfizz_use );
-                    {}
+                    ent interaction::set_interact_use_callback( &cp_wunderfizz_use );
+
+                    if ( level.cp_wf_eternal && isdefined( level.perk_machine_func[ "per_player_hint_choice" ] ) ) ent interaction::set_interact_hint_callback( &cp_wf_eternal_hint );
+                    if ( level.cp_classic_wf ) level.cp_classic_wf_ents[ level.cp_classic_wf_ents.size ] = ent;
                 }
             }
         }
         wait 2;
+    }
+}
+
+function cp_wunderfizz_use( player )
+{
+    if ( istrue( level.cp_wf_eternal ) && isdefined( player ) && isplayer( player ) && player zombie_perks::has_all_perks() )
+    {
+        self cp_wf_buy_eternal( player );
+        return;
+    }
+    if ( istrue( level.cp_classic_wf ) )
+    {
+        self cp_classic_wunderfizz_use( player );
+        return;
+    }
+    self [[ level.perk_machine_func[ "on_use_choice" ] ]]( player );
+}
+
+function cp_wf_eternal_choices()
+{
+    self.cp_wf_pool = [];
+    foreach ( perk in self.perks_active ?? [] )
+    {
+        if ( !isdefined( perk ) || perk == "specialty_choice" || self zombie_perks::has_permanent_perk( perk ) ) continue;
+        self.cp_wf_pool[ self.cp_wf_pool.size ] = perk;
+    }
+    return self.cp_wf_pool.size;
+}
+
+function cp_wf_eternal_price()
+{
+    return 15000 + 2500 * ( isdefined( self.perma_perks ) ? self.perma_perks.size : 0 );
+}
+
+function cp_wf_buy_eternal( player )
+{
+    if ( istrue( player.interactions_disabled ) || !isalive( player ) || istrue( player.inlaststand ) ) return;
+    if ( isdefined( self.s_perk_machine ) && isdefined( self.s_perk_machine.mdl_perk_machine ) && self.s_perk_machine.mdl_perk_machine getscriptablepartstate( "base" ) == "power_off" ) return;
+    if ( player cp_wf_eternal_choices() < 1 ) return;
+    player.cp_wf_cost = player cp_wf_eternal_price();
+    player.cp_wf_cur = #"essence";
+    if ( isdefined( self.s_perk_machine ) && isdefined( self.s_perk_machine.script_currency ) ) player.cp_wf_cur = self.s_perk_machine.script_currency;
+    if ( !player currency::attempt_purchase( player.cp_wf_cur, player.cp_wf_cost, 1, undefined, #"perk" ) ) return;
+    player.cp_wf_pick = player.cp_wf_pool[ randomint( player.cp_wf_pool.size ) ];
+    player zombie_perks::function_3c5c75cec72d90aa( player.cp_wf_pick );
+    player playsoundtoplayer( #"hash_c78df0e50556dec7", player );
+}
+
+
+function cp_wf_eternal_hint( usable, player )
+{
+    if ( isdefined( player ) && isdefined( usable ) && !istrue( player.interactions_disabled ) && player zombie_perks::has_all_perks()
+        && !( usable getscriptablepartstate( "base" ) == "power_off" ) && player cp_wf_eternal_choices() > 0 )
+    {
+        level.cp_wf_root = level._custom_perks[ usable.script_notify ?? "specialty_choice" ];
+        if ( isdefined( level.cp_wf_root ) )
+        {
+            player.cp_wf_hint_cost = player cp_wf_eternal_price();
+            level.cp_wf_hint_obj = { #icon_text_value:player.cp_wf_hint_cost, #icon_text:&"shared_hintstrings/cost_essence", #buttoncallout:&"shared_hintstrings/perk_machine_buy", #icon:level.cp_wf_root.icon, #description:level.cp_wf_root.buy_description, #title:level.cp_wf_root.hint_name, #type:"HINT_BUTTON" };
+            if ( !player currency::can_afford( #"essence", player.cp_wf_hint_cost ) )
+            {
+                level.cp_wf_hint_obj.aux_text = &"shared_hintstrings/not_enough_essence";
+                level.cp_wf_hint_obj.icon_text = &"shared_hintstrings/cost_essence_not_enough";
+                level.cp_wf_hint_obj.interactable = 0;
+            }
+            return level.cp_wf_hint_obj;
+        }
+    }
+    return [[ level.perk_machine_func[ "per_player_hint_choice" ] ]]( usable, player );
+}
+
+function cp_classic_wf_melee_watch()
+{
+    level endon( #"game_ended" );
+    while ( true )
+    {
+        waitframe();
+        foreach ( player in level.players )
+        {
+            if ( !isdefined( player ) ) continue;
+            player.cp_wf_near = 0;
+            if ( isalive( player ) && !istrue( player.inlaststand ) )
+            {
+                foreach ( ent in level.cp_classic_wf_ents )
+                {
+                    if ( isdefined( ent ) && distance2d( player.origin, ent.origin ) <= 110 && abs( player.origin[ 2 ] - ent.origin[ 2 ] ) < 100 ) player.cp_wf_near = 1;
+                }
+            }
+            player.cp_wf_melee = player meleebuttonpressed();
+            if ( player.cp_wf_melee && !istrue( player.cp_wf_melee_was ) && player.cp_wf_near && !istrue( player.cp_wf_open ) )
+            {
+                player.cp_wf_mult = ( player.cp_wf_mult ?? 1 ) + 1;
+                if ( player.cp_wf_mult > 4 ) player.cp_wf_mult = 1;
+                player playsoundtoplayer( #"hash_c78df0e50556dec7", player );
+            }
+            player.cp_wf_melee_was = player.cp_wf_melee;
+            player.cp_wf_ui = player.cp_wf_near + ( ( player.cp_wf_mult ?? 1 ) - 1 ) * 2;
+            if ( !( player.cp_wf_ui === player.cp_wf_ui_sent ) )
+            {
+                player.cp_wf_ui_sent = player.cp_wf_ui;
+                player setclientomnvar( "ui_br_objective_param", 19 * 4096 + player.cp_wf_ui );
+            }
+        }
     }
 }
 function cp_classic_price( ref )
@@ -578,26 +710,81 @@ function cp_classic_wunderfizz_use( player )
     {
         return;
     }
-    player.cp_wf_cost = player zombie_perks::function_77331fd62580dd0a();
-    player.cp_wf_currency = #"essence";
-    if ( isdefined( self.s_perk_machine ) && isdefined( self.s_perk_machine.script_currency ) ) player.cp_wf_currency = self.s_perk_machine.script_currency;
-    if ( !player currency::attempt_purchase( player.cp_wf_currency, player.cp_wf_cost, 1, undefined, #"perk" ) )
+
+    if ( istrue( player.cp_wf_open ) ) return;
+
+    if ( player cp_classic_wf_affordable( self.s_perk_machine, 1 ) < 1 ) return;
+
+
+    if ( ( player.cp_wf_mult ?? 1 ) > 1 && player cp_classic_wf_affordable( self.s_perk_machine, player.cp_wf_mult ) < player.cp_wf_mult )
     {
-        return;
+        player.cp_wf_mult = 1;
+        player.cp_wf_ui = 1;
+        player.cp_wf_ui_sent = 1;
+        player setclientomnvar( "ui_br_objective_param", 19 * 4096 + 1 );
     }
-    player.cp_wf_perk = player zombie_perks::give_random_new_perk( undefined, undefined, undefined, 1 );
-    if ( !isdefined( player.cp_wf_perk ) )
+    player.s_perk_choice_machine = undefined;
+    self [[ level.perk_machine_func[ "on_use_choice" ] ]]( player );
+    if ( isdefined( player.s_perk_choice_machine ) ) player thread cp_classic_wf_no_target( self.s_perk_machine );
+}
+
+function cp_classic_wf_affordable( s_machine, n )
+{
+    self.cp_wf_cur = #"essence";
+    if ( isdefined( s_machine ) && isdefined( s_machine.script_currency ) ) self.cp_wf_cur = s_machine.script_currency;
+    self.cp_wf_have = self currency::get_currency_amount( self.cp_wf_cur ) ?? 0;
+    self.cp_wf_base = int( max( 1, self zombie_perks::function_77331fd62580dd0a() ?? 1 ) );
+    if ( !istrue( level.cp_classic_cost ) ) return int( min( n, self.cp_wf_have / self.cp_wf_base ) );
+    self.cp_wf_prices = [];
+    foreach ( ref in zombie_perks::get_perks_str_array() )
     {
-        player currency::add_currency_amount( player.cp_wf_currency, player.cp_wf_cost, #"classic_wunderfizz_refund" );
-        return;
+        if ( isdefined( level._custom_perks[ ref ] ) && self zombie_perks::has_perk( level._custom_perks[ ref ].str_perk_root ?? ref ) ) continue;
+        self.cp_wf_prices[ self.cp_wf_prices.size ] = cp_classic_price( ref ) ?? self.cp_wf_base;
     }
-    player.cp_wf_params = spawnstruct();
-    player.cp_wf_params.perkref = player.cp_wf_perk;
-    player.cp_wf_params.cost = player.cp_wf_cost;
-    player.cp_wf_params.currency = player.cp_wf_currency;
-    player.cp_wf_params.source = #"wunderfizz";
-    player callback::callback( "zm_perk_purchased", player.cp_wf_params );
-    {}
+    self.cp_wf_count = 0;
+    self.cp_wf_spent = 0;
+    while ( self.cp_wf_count < n )
+    {
+
+        self.cp_wf_best = -1;
+        foreach ( i, price in self.cp_wf_prices )
+        {
+            if ( price >= 0 && ( self.cp_wf_best < 0 || price < self.cp_wf_prices[ self.cp_wf_best ] ) ) self.cp_wf_best = i;
+        }
+        if ( self.cp_wf_best < 0 || self.cp_wf_spent + self.cp_wf_prices[ self.cp_wf_best ] > self.cp_wf_have ) break;
+        self.cp_wf_spent = self.cp_wf_spent + self.cp_wf_prices[ self.cp_wf_best ];
+        self.cp_wf_prices[ self.cp_wf_best ] = -1;
+        self.cp_wf_count++;
+    }
+    return self.cp_wf_count;
+}
+
+
+function cp_classic_wf_no_target( s_machine )
+{
+    self endon( #"disconnect" );
+    self notify( #"cp_classic_wf_no_target" );
+    self endon( #"cp_classic_wf_no_target" );
+    self.cp_wf_open = 1;
+    self thread cp_classic_wf_show_prompt( s_machine );
+    self val::set( "cp_classic_wf", "ignoreme", 1 );
+    self.cp_wf_note = self utility::waittill_any_timeout( 12, "end_open_perk_choice_menu" );
+    if ( self.cp_wf_note === "timeout" )
+    {
+        self.b_close_perk_choice = 1;
+        self utility::waittill_any_timeout( 1, "end_open_perk_choice_menu" );
+    }
+    self.cp_wf_open = undefined;
+    self val::reset( "cp_classic_wf", "ignoreme" );
+}
+
+function cp_classic_wf_show_prompt( s_machine )
+{
+    self endon( #"disconnect" );
+    self endon( #"end_open_perk_choice_menu" );
+    if ( !isdefined( s_machine ) || !isdefined( s_machine.mdl_perk_machine ) ) return;
+    wait 0.25;
+    if ( isdefined( s_machine.mdl_perk_machine ) ) s_machine.mdl_perk_machine enablescriptablepartplayeruse( "base", self );
 }
 function cp_at_perk_limit()
 {
@@ -692,6 +879,13 @@ function cp_register_native( id, def )
 }
 function cp_perk_rank( id )
 {
+
+    if ( !isdefined( level.cp_rank_cache ) || !( level.cp_rank_cache_size === level.cp_defs.size ) )
+    {
+        level.cp_rank_cache = [];
+        level.cp_rank_cache_size = level.cp_defs.size;
+    }
+    if ( isdefined( level.cp_rank_cache[ id ] ) ) return level.cp_rank_cache[ id ];
     level.cp_rank_n = 0;
     foreach ( other_id, other_def in level.cp_defs )
     {
@@ -700,6 +894,7 @@ function cp_perk_rank( id )
             level.cp_rank_n = level.cp_rank_n + 1;
         }
     }
+    level.cp_rank_cache[ id ] = level.cp_rank_n;
     return level.cp_rank_n;
 }
 function cp_rank_hud_perk_id( id )
@@ -766,6 +961,7 @@ function on_wunderfizz_purchase( channel, menuitemindex )
     if ( self cp_receive_generated_axe_shot( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_killstreak_kool_aid( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_whos_who( channel, menuitemindex ) ) return;
+    if ( self cp_receive_generated_twin_spirit( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_vitality( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_tortoise( channel, menuitemindex ) ) return;
     if ( self cp_receive_generated_gautys_gold( channel, menuitemindex ) ) return;
@@ -2961,13 +3157,16 @@ function cp_publish_slot_perks()
         {}
         return;
     }
+
     refs = [];
+    self.cp_seen_refs = [];
     if ( isdefined( self.perks_active ) )
     {
         foreach ( ref in self.perks_active )
         {
-            if ( isdefined( ref ) && ref != "specialty_choice" && !arraycontains( refs, ref ) )
+            if ( isdefined( ref ) && ref != "specialty_choice" && !isdefined( self.cp_seen_refs[ ref ] ) )
             {
+                self.cp_seen_refs[ ref ] = 1;
                 refs[ refs.size ] = ref;
             }
         }
@@ -2976,26 +3175,43 @@ function cp_publish_slot_perks()
     {
         foreach ( ref, active in self.a_perks )
         {
-            if ( isdefined( active ) && ref != "specialty_choice" && !arraycontains( refs, ref ) )
+            if ( isdefined( active ) && ref != "specialty_choice" && !isdefined( self.cp_seen_refs[ ref ] ) )
             {
+                self.cp_seen_refs[ ref ] = 1;
                 refs[ refs.size ] = ref;
             }
         }
     }
-    snapshot = "slot=" + hud_slot + ";v1:";
-    delimiter = "";
-    foreach ( ref in refs )
+    self.cp_perma_map = [];
+    foreach ( perma in self.perma_perks ?? [] )
     {
-        snapshot = snapshot + delimiter + ref;
-        delimiter = ",";
+        if ( isdefined( perma ) ) self.cp_perma_map[ perma ] = 1;
     }
-    snapshot = snapshot + ";eternal:";
-    delimiter = "";
-    if (isdefined(self.perma_perks))
+    snapshot = "slot=" + hud_slot + ";v1:";
+    if ( refs.size > 40 )
     {
-        foreach (ref in refs)
+
+
+        self.cp_perma_n = 0;
+        foreach ( ref in refs )
         {
-            if ( arraycontains( self.perma_perks, ref ) || ( isstring( ref ) && arraycontains( self.perma_perks, getxhash( ref ) ) ) )
+            if ( cp_ref_is_perma( ref ) ) self.cp_perma_n++;
+        }
+        snapshot = snapshot + refs.size + "+" + self.cp_perma_n;
+    }
+    else
+    {
+        delimiter = "";
+        foreach ( ref in refs )
+        {
+            snapshot = snapshot + delimiter + ref;
+            delimiter = ",";
+        }
+        snapshot = snapshot + ";eternal:";
+        delimiter = "";
+        foreach ( ref in refs )
+        {
+            if ( cp_ref_is_perma( ref ) )
             {
                 snapshot = snapshot + delimiter + ref;
                 delimiter = ",";
@@ -3045,12 +3261,13 @@ function cp_publish_slot_perks()
     else if (gettime() <= (self.bw_window_end ?? 0) && (self.bw_goal ?? 0) > 0)
         self.cp_wolf_pct = int(clamp(100 * (self.bw_meter ?? 0) / self.bw_goal, 0, 100));
     snapshot = snapshot + ";banana_pct:" + self.cp_banana_pct + ";wolf_pct:" + self.cp_wolf_pct;
+
+    self cp_send_hud_omnvars( refs, cherry_charge, hunter_charge, widow_charge );
     if ( isdefined( self.cp_hud_watch_snapshot ) && self.cp_hud_watch_snapshot == snapshot )
     {
         return;
     }
     self.cp_hud_watch_snapshot = snapshot;
-    self cp_send_hud_omnvars( refs, cherry_charge, hunter_charge, widow_charge );
     if ( hud_slot == 0 )
     {
         setdvar( @"bo7_cp_hud_slot_0", snapshot );
@@ -3073,32 +3290,51 @@ function cp_publish_slot_perks()
     }
     {}
 }
+
 function cp_send_hud_omnvars( refs, cherry_charge, hunter_charge, widow_charge )
 {
-    level.cp_hud_page_count = int( ( 14 + level.cp_defs.size + 11 ) / 12 );
-    self.cp_hud_pages = [];
-    for ( page = 0; page < level.cp_hud_page_count; page++ )
+    level.cp_hud_data_count = int( min( 152, ( 14 + level.cp_defs.size + 7 ) / 8 ) );
+    self.cp_hud_new = [];
+    for ( page = 0; page < level.cp_hud_data_count; page++ )
     {
-        self.cp_hud_pages[ page ] = 0;
-        self.cp_hud_pages[ 12 + page ] = 0;
+        self.cp_hud_new[ page ] = 0;
+        self.cp_hud_new[ 152 + page ] = 0;
     }
     foreach ( ref in refs )
     {
         self.cp_hud_index = cp_hud_perk_index( ref );
-        if ( self.cp_hud_index < 0 )
+        if ( self.cp_hud_index < 0 || self.cp_hud_index >= level.cp_hud_data_count * 8 )
         {
             continue;
         }
-        self.cp_hud_page = int( self.cp_hud_index / 12 );
-        self.cp_hud_bit = cp_pow2( self.cp_hud_index - self.cp_hud_page * 12 );
-        self.cp_hud_pages[ self.cp_hud_page ] = self.cp_hud_pages[ self.cp_hud_page ] + self.cp_hud_bit;
-        if ( isdefined( self.perma_perks ) && ( arraycontains( self.perma_perks, ref ) || ( isstring( ref ) && arraycontains( self.perma_perks, getxhash( ref ) ) ) ) )
+        self.cp_hud_page = int( self.cp_hud_index / 8 );
+        self.cp_hud_bit = cp_pow2( self.cp_hud_index - self.cp_hud_page * 8 );
+        self.cp_hud_new[ self.cp_hud_page ] = self.cp_hud_new[ self.cp_hud_page ] + self.cp_hud_bit;
+        if ( cp_ref_is_perma( ref ) )
         {
-            self.cp_hud_pages[ 12 + self.cp_hud_page ] = self.cp_hud_pages[ 12 + self.cp_hud_page ] + self.cp_hud_bit;
+            self.cp_hud_new[ 152 + self.cp_hud_page ] = self.cp_hud_new[ 152 + self.cp_hud_page ] + self.cp_hud_bit;
         }
     }
+    if ( !isdefined( self.cp_hud_data ) ) self.cp_hud_data = [];
+    if ( !isdefined( self.cp_hud_dirty ) ) self.cp_hud_dirty = [];
+    foreach ( key, value in self.cp_hud_new )
+    {
+        if ( !( self.cp_hud_data[ key ] === value ) && !arraycontains( self.cp_hud_dirty, key ) ) self.cp_hud_dirty[ self.cp_hud_dirty.size ] = key;
+    }
+    self.cp_hud_data = self.cp_hud_new;
     self setclientomnvar("ui_br_objective_index", int(self.cp_banana_pct * 14 / 100) * 15 + int(self.cp_wolf_pct * 14 / 100));
     self setclientomnvar( "ui_br_assassination_target", int( cherry_charge * 11 / 100 ) * 144 + int( hunter_charge * 11 / 100 ) * 12 + int( widow_charge * 11 / 100 ) );
+}
+
+function cp_ref_is_perma( ref )
+{
+    if ( isdefined( self.cp_perma_map[ ref ] ) ) return true;
+    return isstring( ref ) && isdefined( self.cp_perma_map[ getxhash( ref ) ] );
+}
+
+function cp_hud_send_data( key )
+{
+    self setclientomnvar( "ui_br_objective_param", key * 256 + int( self.cp_hud_data[ key ] ?? 0 ) );
 }
 function cp_hud_page_cycle()
 {
@@ -3108,11 +3344,23 @@ function cp_hud_page_cycle()
         wait 0.05;
         foreach ( player in level.players )
         {
-            if ( !isdefined( player ) || !isdefined( player.cp_hud_pages ) )
+            if ( !isdefined( player ) || !isdefined( player.cp_hud_data ) )
             {
                 continue;
             }
-            if ( !isdefined( player.cp_hud_page_i ) || player.cp_hud_page_i + 1 > level.cp_hud_page_count * 2 + 3 )
+
+            if ( isdefined( player.cp_hud_dirty ) && player.cp_hud_dirty.size > 0 )
+            {
+                player.cp_hud_key = player.cp_hud_dirty[ 0 ];
+                player.cp_hud_rest = [];
+                for ( player.cp_hud_j = 1; player.cp_hud_j < player.cp_hud_dirty.size; player.cp_hud_j++ ) player.cp_hud_rest[ player.cp_hud_rest.size ] = player.cp_hud_dirty[ player.cp_hud_j ];
+                player.cp_hud_dirty = player.cp_hud_rest;
+                player cp_hud_send_data( player.cp_hud_key );
+                continue;
+            }
+
+            level.cp_hud_rotation = ( level.cp_hud_data_count ?? 0 ) * 2 + 6;
+            if ( !isdefined( player.cp_hud_page_i ) || player.cp_hud_page_i + 1 >= level.cp_hud_rotation )
             {
                 player.cp_hud_page_i = 0;
             }
@@ -3120,43 +3368,57 @@ function cp_hud_page_cycle()
             {
                 player.cp_hud_page_i = player.cp_hud_page_i + 1;
             }
-            // Pages 21 / 22: slot machine interface state and last spin (zm_cp_slot_machine.gsc).
-            if ( player.cp_hud_page_i == level.cp_hud_page_count * 2 + 2 )
+            if ( player.cp_hud_page_i < level.cp_hud_data_count )
+            {
+                player cp_hud_send_data( player.cp_hud_page_i );
+                continue;
+            }
+            if ( player.cp_hud_page_i < level.cp_hud_data_count * 2 )
+            {
+                player cp_hud_send_data( 152 + player.cp_hud_page_i - level.cp_hud_data_count );
+                continue;
+            }
+            player.cp_hud_extra = player.cp_hud_page_i - level.cp_hud_data_count * 2;
+
+            if ( player.cp_hud_extra == 5 )
+            {
+                player setclientomnvar( "ui_br_objective_param", 19 * 4096 + ( player.cp_wf_ui ?? 0 ) );
+                continue;
+            }
+
+            if ( player.cp_hud_extra == 2 )
             {
                 player setclientomnvar( "ui_br_objective_param", 22 * 4096 + int( clamp( player.slot_hud ?? 0, 0, 4095 ) ) );
                 continue;
             }
-            if ( player.cp_hud_page_i == level.cp_hud_page_count * 2 + 3 )
+            if ( player.cp_hud_extra == 3 )
             {
                 player setclientomnvar( "ui_br_objective_param", 21 * 4096 + int( clamp( player.slot_ui ?? 0, 0, 4095 ) ) );
                 continue;
             }
-            if ( player.cp_hud_page_i == level.cp_hud_page_count * 2 + 1 )
+            if ( player.cp_hud_extra == 1 )
             {
                 player setclientomnvar( "ui_br_objective_param", 23 * 4096 + int( clamp( player.ss_pct ?? 0, 0, 100 ) ) );
                 continue;
             }
-            if ( player.cp_hud_page_i == level.cp_hud_page_count * 2 )
+
+
+            if ( player.cp_hud_extra == 4 )
             {
-                player.cp_ww_ui = 0;
-                if ( gettime() < ( player.ww_ui_until ?? 0 ) ) player.cp_ww_ui = player.ww_ui ?? 0;
-                if ( player.cp_ww_ui >= 2 ) player.cp_ww_ui = 2 + int( clamp( player.cp_ww_ui - 2, 0, 100 ) * 9 / 100 );
-                player.cp_bar = player.kka_pct ?? 0;
-                player.cp_ghost = 0;
-                if ( istrue( player.ww_ghost ) )
-                {
-                    player.cp_bar = player.ww_left_pct ?? 0;
-                    player.cp_ghost = 1;
-                }
-                player setclientomnvar( "ui_br_objective_param", 24 * 4096 + int( clamp( player.cp_bar, 0, 100 ) / 2 ) * 24 + player.cp_ghost * 12 + player.cp_ww_ui );
+                player setclientomnvar( "ui_br_objective_param", 20 * 4096 + int( clamp( player.ts_pct ?? 0, 0, 100 ) ) );
                 continue;
             }
-            player.cp_hud_page_key = player.cp_hud_page_i;
-            if ( player.cp_hud_page_key >= level.cp_hud_page_count )
+            player.cp_ww_ui = 0;
+            if ( gettime() < ( player.ww_ui_until ?? 0 ) ) player.cp_ww_ui = player.ww_ui ?? 0;
+            if ( player.cp_ww_ui >= 2 ) player.cp_ww_ui = 2 + int( clamp( player.cp_ww_ui - 2, 0, 100 ) * 9 / 100 );
+            player.cp_bar = player.kka_pct ?? 0;
+            player.cp_ghost = 0;
+            if ( istrue( player.ww_ghost ) )
             {
-                player.cp_hud_page_key = 12 + player.cp_hud_page_key - level.cp_hud_page_count;
+                player.cp_bar = player.ww_left_pct ?? 0;
+                player.cp_ghost = 1;
             }
-            player setclientomnvar( "ui_br_objective_param", player.cp_hud_page_key * 4096 + player.cp_hud_pages[ player.cp_hud_page_key ] );
+            player setclientomnvar( "ui_br_objective_param", 24 * 4096 + int( clamp( player.cp_bar, 0, 100 ) / 2 ) * 24 + player.cp_ghost * 12 + player.cp_ww_ui );
         }
     }
 }
@@ -3197,8 +3459,8 @@ function cp_pow2( n )
     }
     return level.cp_pow2;
 }
-// BEGIN GENERATED COOP bandolier
-// @coop_sync bandolier 8000
+
+
 function cp_receive_generated_bandolier( channel, value )
 {
     if ( !isplayer( self ) || !isdefined( value ) || ( channel != "perk_choice_purchase" && channel != "custom_perk_choice_purchase" ) ) return false;
@@ -3435,9 +3697,7 @@ function cp_receive_generated_bandolier( channel, value )
     }
     return false;
 }
-// END GENERATED COOP bandolier
-// BEGIN GENERATED COOP gautys_gold
-// @coop_sync gautys_gold 4000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_gautys_gold(channel, value)
 {
     self cp_decode_pick( channel, value, 4000 );
@@ -3449,9 +3709,7 @@ function cp_receive_generated_gautys_gold(channel, value)
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_gold_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP gautys_gold
-// BEGIN GENERATED COOP tortoise
-// @coop_sync tortoise 7000
+
 function cp_receive_generated_tortoise(channel, value)
 {
     if (!isplayer(self) || !isdefined(value) || (channel != "perk_choice_purchase" && channel != "custom_perk_choice_purchase")) return false;
@@ -3667,9 +3925,7 @@ function cp_receive_generated_tortoise(channel, value)
     }
     return false;
 }
-// END GENERATED COOP tortoise
-// BEGIN GENERATED COOP vitality
-// @coop_sync vitality 5000
+
 function cp_receive_generated_vitality( channel, value )
 {
     if ( !isplayer( self ) || !isdefined( value ) || ( channel != "perk_choice_purchase" && channel != "custom_perk_choice_purchase" ) ) return false;
@@ -3906,7 +4162,7 @@ function cp_receive_generated_vitality( channel, value )
     }
     return false;
 }
-// END GENERATED COOP vitality
+
 function cp_native_toggle_init()
 {
     level endon(#"game_ended");
@@ -4043,8 +4299,8 @@ function cp_decode_pick( channel, value, base )
     self.cp_dec_ok = true;
     if ( !isdefined( self.cp_picks ) ) self.cp_picks = [];
 }
-// BEGIN GENERATED COOP jug2
-// @coop_sync jug2 10000 (generic decode: any major/minor/bonus)
+
+
 function cp_receive_generated_jug2( channel, value )
 {
     self cp_decode_pick( channel, value, 10000 );
@@ -4057,9 +4313,7 @@ function cp_receive_generated_jug2( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_jug2_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP jug2
-// BEGIN GENERATED COOP blaze_phase
-// @coop_sync blaze_phase 12000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_blaze_phase( channel, value )
 {
     self cp_decode_pick( channel, value, 12000 );
@@ -4071,9 +4325,7 @@ function cp_receive_generated_blaze_phase( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_blaze_phase_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP blaze_phase
-// BEGIN GENERATED COOP magnet_margarita
-// @coop_sync magnet_margarita 13000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_magnet_margarita( channel, value )
 {
     self cp_decode_pick( channel, value, 13000 );
@@ -4085,9 +4337,7 @@ function cp_receive_generated_magnet_margarita( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_magnet_margarita_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP magnet_margarita
-// BEGIN GENERATED COOP banana_colada
-// @coop_sync banana_colada 14000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_banana_colada( channel, value )
 {
     self cp_decode_pick( channel, value, 14000 );
@@ -4099,9 +4349,7 @@ function cp_receive_generated_banana_colada( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_banana_colada_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP banana_colada
-// BEGIN GENERATED COOP dam_a_nade
-// @coop_sync dam_a_nade 15000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_dam_a_nade( channel, value )
 {
     self cp_decode_pick( channel, value, 15000 );
@@ -4113,9 +4361,7 @@ function cp_receive_generated_dam_a_nade( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_dam_a_nade_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP dam_a_nade
-// BEGIN GENERATED COOP pack_a_box
-// @coop_sync pack_a_box 16000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_pack_a_box( channel, value )
 {
     self cp_decode_pick( channel, value, 16000 );
@@ -4127,9 +4373,7 @@ function cp_receive_generated_pack_a_box( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_pack_a_box_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP pack_a_box
-// BEGIN GENERATED COOP blood_wolf_bite
-// @coop_sync blood_wolf_bite 17000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_blood_wolf_bite( channel, value )
 {
     self cp_decode_pick( channel, value, 17000 );
@@ -4141,9 +4385,7 @@ function cp_receive_generated_blood_wolf_bite( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_blood_wolf_bite_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP blood_wolf_bite
-// BEGIN GENERATED COOP bull_ice_blast
-// @coop_sync bull_ice_blast 18000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_bull_ice_blast( channel, value )
 {
     self cp_decode_pick( channel, value, 18000 );
@@ -4155,9 +4397,7 @@ function cp_receive_generated_bull_ice_blast( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_bull_ice_blast_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP bull_ice_blast
-// BEGIN GENERATED COOP axe_shot
-// @coop_sync axe_shot 19000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_axe_shot( channel, value )
 {
     self cp_decode_pick( channel, value, 19000 );
@@ -4169,9 +4409,7 @@ function cp_receive_generated_axe_shot( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_axe_shot_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP axe_shot
-// BEGIN GENERATED COOP killstreak_kool_aid
-// @coop_sync killstreak_kool_aid 20000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_killstreak_kool_aid( channel, value )
 {
     self cp_decode_pick( channel, value, 20000 );
@@ -4183,9 +4421,7 @@ function cp_receive_generated_killstreak_kool_aid( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_killstreak_kool_aid_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP killstreak_kool_aid
-// BEGIN GENERATED COOP whos_who
-// @coop_sync whos_who 22000 (generic decode: any major/minor/bonus; 21000-21999 belongs to Ring of Fire)
+
 function cp_receive_generated_whos_who( channel, value )
 {
     self cp_decode_pick( channel, value, 22000 );
@@ -4197,9 +4433,19 @@ function cp_receive_generated_whos_who( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_whos_who_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP whos_who
-// BEGIN GENERATED COOP hunters_mark
-// @coop_sync hunters_mark 11000 (generic decode: any major/minor/bonus)
+
+function cp_receive_generated_twin_spirit( channel, value )
+{
+    self cp_decode_pick( channel, value, 26000 );
+    if ( !self.cp_dec_ok ) return false;
+    self.cp_picks["twin_spirit"] = self.cp_dec_pick;
+    self.cp_twin_spirit_major = self.cp_dec_major;
+    self.cp_twin_spirit_minor = self.cp_dec_minor;
+    self.cp_twin_spirit_bonus = self.cp_dec_bonus;
+    self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_twin_spirit_pick_ack", "accepted:" + self.cp_dec_pick);
+    return true;
+}
+
 function cp_receive_generated_hunters_mark( channel, value )
 {
     self cp_decode_pick( channel, value, 11000 );
@@ -4211,9 +4457,7 @@ function cp_receive_generated_hunters_mark( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_hunters_mark_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP hunters_mark
-// BEGIN GENERATED COOP electric_cherry
-// @coop_sync electric_cherry 6000 (generic decode: any major/minor/bonus)
+
 function cp_receive_generated_electric_cherry( channel, value )
 {
     self cp_decode_pick( channel, value, 6000 );
@@ -4225,16 +4469,16 @@ function cp_receive_generated_electric_cherry( channel, value )
     self quiet_zm_cp_custom_perks_client_dvar(@"bo7_cp_electric_cherry_pick_ack", "accepted:" + self.cp_dec_pick);
     return true;
 }
-// END GENERATED COOP electric_cherry
+
 function cp_machine_spots()
 {
-    // Ashes: Gauty's Gold's old spot ( 25013.5, -84.999, 422.078 ) is now the slot machine (zm_cp_slot_machine.gsc).
+
     cp_machine_add( "zm_sat_firefly", "jug2", ( 13771.5, -4100.54, 411.801 ), 135.198, "specialty_staminup" );
     cp_machine_add( "zm_sat_firefly", "bandolier", ( 1925, -809.003, 508 ), -0.196381, "specialty_speedcola" );
     cp_machine_add( "zm_sat_firefly", "electric_cherry", ( -11503.9, 3635.85, 644 ), -143.02, "specialty_quickrevive" );
     cp_machine_add( "zm_sat_firefly", "tortoise", ( -8053.31, -6880.66, 1640 ), 143.259, "specialty_deadshot" );
     cp_machine_add( "zm_sat_firefly", "hunters_mark", ( 13559.7, 2587.27, 1056 ), -10.5747, "specialty_death_perception" );
-    // Ashes, marked spots (2026-11-19). Gauty's Gold always goes in a map's starting room.
+
     cp_machine_add( "zm_sat_firefly", "gautys_gold", ( 24769, 680, 415 ), -90, "specialty_phd_flopper" );
     cp_machine_add( "zm_sat_firefly", "blood_wolf_bite", ( -8072, -5611, 1336 ), -127, "specialty_juggernog" );
     cp_machine_add( "zm_sat_firefly", "samurais_sake", ( -9184, -6444, 1640 ), -35, "specialty_speedcola" );
@@ -4243,13 +4487,13 @@ function cp_machine_spots()
     cp_machine_add( "zm_sat_firefly", "killstreak_kool_aid", ( 3447, -3564, 491 ), 2, "specialty_deadshot" );
     cp_machine_add( "zm_sat_firefly", "dam_a_nade", ( 3667, -2004, -289 ), 41, "specialty_death_perception" );
     cp_machine_add( "zm_sat_firefly", "twin_spirit", ( 14328, 2488, 902 ), -29, "specialty_phd_flopper" );
-    // Ashes, marked spots (2026-11-20), same machine models as on Astra Malorum. Bull Ice Blast still needs a spot.
+
     cp_machine_add( "zm_sat_firefly", "vitality", ( 13463, 2613, 1184 ), -100, "specialty_juggernog" );
     cp_machine_add( "zm_sat_firefly", "blaze_phase", ( 13433, 1829, 1056 ), 33, "specialty_speedcola" );
     cp_machine_add( "zm_sat_firefly", "nuka_cola", ( 3494, -826, -222 ), -143, "specialty_quickrevive" );
     cp_machine_add( "zm_sat_firefly", "pack_a_box", ( 2647, -2052, 178 ), 38, "specialty_staminup" );
     cp_machine_add( "zm_sat_firefly", "banana_colada", ( -8000, -6302, 1336 ), 142, "specialty_deadshot" );
-    // Astra Malorum. Machine models the map doesn't load fall back to the Juggernog machine.
+
     cp_machine_add( "zm_sat_ruby", "gautys_gold", ( -1593, 115, 193 ), 153, "specialty_phd_flopper" );
     cp_machine_add( "zm_sat_ruby", "vitality", ( -862, 1229, 246 ), -178, "specialty_juggernog" );
     cp_machine_add( "zm_sat_ruby", "blaze_phase", ( -52, 924, 250 ), 101, "specialty_speedcola" );
@@ -4257,7 +4501,7 @@ function cp_machine_spots()
     cp_machine_add( "zm_sat_ruby", "pack_a_box", ( 3732, -1758, 16 ), 82, "specialty_staminup" );
     cp_machine_add( "zm_sat_ruby", "banana_colada", ( 2164, -2841, 8 ), -1, "specialty_deadshot" );
     cp_machine_add( "zm_sat_ruby", "bull_ice_blast", ( 1116, -3681, 200 ), 90, "specialty_elemental_pop" );
-    // Astra Malorum, marked spots (2026-11-20), same machine models as on Ashes. Mark 8 ( 1407, 954, 252 ) left out on purpose.
+
     cp_machine_add( "zm_sat_ruby", "jug2", ( -1003, -37, 258 ), 138, "specialty_staminup" );
     cp_machine_add( "zm_sat_ruby", "bandolier", ( 201, -900, 255 ), 96, "specialty_speedcola" );
     cp_machine_add( "zm_sat_ruby", "electric_cherry", ( 2627, -1043, 7 ), 156, "specialty_quickrevive" );
@@ -4265,13 +4509,96 @@ function cp_machine_spots()
     cp_machine_add( "zm_sat_ruby", "hunters_mark", ( 4162, -2593, 0 ), 145, "specialty_death_perception" );
     cp_machine_add( "zm_sat_ruby", "blood_wolf_bite", ( 659, -2598, 72 ), -14, "specialty_juggernog" );
     cp_machine_add( "zm_sat_ruby", "samurais_sake", ( 234, -2373, 200 ), 176, "specialty_speedcola" );
-    // Who's Who: was floating at ( 3084, 901, -38 ); lowered and moved 20 units back (against its facing).
+
     cp_machine_add( "zm_sat_ruby", "whos_who", ( 3103, 894, -54 ), 160, "specialty_quickrevive" );
     cp_machine_add( "zm_sat_ruby", "magnet_margarita", ( 4849, -41518, -13025 ), -179, "specialty_staminup" );
-    // Moved 20 units back (against its facing) from ( 4988, -42706, -12995 ).
+
     cp_machine_add( "zm_sat_ruby", "killstreak_kool_aid", ( 4988, -42726, -12995 ), 90, "specialty_deadshot" );
     cp_machine_add( "zm_sat_ruby", "dam_a_nade", ( 3390, -41672, -13025 ), -6, "specialty_death_perception" );
     cp_machine_add( "zm_sat_ruby", "twin_spirit", ( 4015, -40593, -12595 ), 1, "specialty_phd_flopper" );
+
+    cp_machine_add( "zm_sat_mantis", "gautys_gold", ( 54910, -30906, -119 ), 116, "specialty_phd_flopper" );
+    cp_machine_add( "zm_sat_mantis", "vitality", ( 57215, -31368, -126 ), -117, "specialty_juggernog" );
+    cp_machine_add( "zm_sat_mantis", "electric_cherry", ( 56056, -31401, -125 ), 150, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_mantis", "blaze_phase", ( 55694, -30169, -126 ), -106, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_mantis", "tortoise", ( 55371, -30652, -123 ), -55, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_mantis", "nuka_cola", ( 55288, -29455, -126 ), 117, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_mantis", "bandolier", ( 54178, -29584, -120 ), 25, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_mantis", "pack_a_box", ( 54962, -30583, -121 ), 117, "specialty_staminup" );
+    cp_machine_add( "zm_sat_mantis", "hunters_mark", ( 55078, -31812, -130 ), -135, "specialty_death_perception" );
+    cp_machine_add( "zm_sat_mantis", "banana_colada", ( 53901, -32327, -123 ), -43, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_mantis", "jug2", ( 53375, -32418, -107 ), -130, "specialty_staminup" );
+    cp_machine_add( "zm_sat_mantis", "bull_ice_blast", ( 55020, -32844, -116 ), 48, "specialty_elemental_pop" );
+    cp_machine_add( "zm_sat_mantis", "blood_wolf_bite", ( 77722, -31979, -122 ), 134, "specialty_juggernog" );
+    cp_machine_add( "zm_sat_mantis", "samurais_sake", ( 76237, -32190, -123 ), 45, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_mantis", "whos_who", ( 75840, -32670, -125 ), 44, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_mantis", "magnet_margarita", ( 78806, -31721, -121 ), -28, "specialty_staminup" );
+    cp_machine_add( "zm_sat_mantis", "killstreak_kool_aid", ( 79386, -31746, -120 ), 61, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_mantis", "dam_a_nade", ( 77982, -30117, -126 ), -61, "specialty_death_perception" );
+    cp_machine_add( "zm_sat_mantis", "twin_spirit", ( 76773, -29538, -126 ), -63, "specialty_phd_flopper" );
+
+    cp_machine_add( "zm_sat_locust", "gautys_gold", ( 3627, -753, 225 ), 85, "specialty_phd_flopper" );
+    cp_machine_add( "zm_sat_locust", "vitality", ( 4119, 1321, 160 ), 0, "specialty_juggernog" );
+    cp_machine_add( "zm_sat_locust", "electric_cherry", ( 3212, 530, 232 ), 134, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_locust", "blaze_phase", ( 2296, 759, 217 ), 90, "specialty_speedcola" );
+
+    cp_machine_add( "zm_sat_locust", "tortoise", ( 1412, 1195, 224 ), 0, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_locust", "nuka_cola", ( 826, 1686, 160 ), 122, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_locust", "bandolier", ( 471, 2712, 172 ), 31, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_locust", "pack_a_box", ( -662, 2803, -151 ), -57, "specialty_staminup" );
+    cp_machine_add( "zm_sat_locust", "hunters_mark", ( 536, 3804, 160 ), -148, "specialty_death_perception" );
+    cp_machine_add( "zm_sat_locust", "banana_colada", ( -1188, 4607, 160 ), 32, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_locust", "jug2", ( -296, 5271, 160 ), 32, "specialty_staminup" );
+    cp_machine_add( "zm_sat_locust", "bull_ice_blast", ( -1883, 5313, 352 ), 121, "specialty_elemental_pop" );
+    cp_machine_add( "zm_sat_locust", "blood_wolf_bite", ( -525, 6397, 630 ), 76, "specialty_juggernog" );
+    cp_machine_add( "zm_sat_locust", "samurais_sake", ( -361, 7713, 280 ), -130, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_locust", "whos_who", ( 3920, 7761, 257 ), -91, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_locust", "magnet_margarita", ( 5734, 6376, 203 ), 179, "specialty_staminup" );
+    cp_machine_add( "zm_sat_locust", "killstreak_kool_aid", ( 3793, 5818, 224 ), 3, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_locust", "dam_a_nade", ( 4098, 3315, 120 ), 130, "specialty_death_perception" );
+    cp_machine_add( "zm_sat_locust", "twin_spirit", ( 6811, 1153, 464 ), 102, "specialty_phd_flopper" );
+
+    cp_machine_add( "zm_sat_hornet", "gautys_gold", ( -333, -23864, 70 ), -5, "specialty_phd_flopper" );
+    cp_machine_add( "zm_sat_hornet", "vitality", ( -1996, -22449, 130 ), -98, "specialty_juggernog" );
+    cp_machine_add( "zm_sat_hornet", "electric_cherry", ( -2170, -22050, 288 ), 176, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_hornet", "blaze_phase", ( -1531, -21713, 260 ), 0, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_hornet", "tortoise", ( -671, -20687, 544 ), -179, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_hornet", "nuka_cola", ( -213, -19311, 813 ), 14, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_hornet", "bandolier", ( -403, -18808, 1184 ), -167, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_hornet", "pack_a_box", ( -202, -17230, 1344 ), 99, "specialty_staminup" );
+    cp_machine_add( "zm_sat_hornet", "hunters_mark", ( -89, -16795, 1185 ), -78, "specialty_death_perception" );
+    cp_machine_add( "zm_sat_hornet", "banana_colada", ( 383, -17404, 1346 ), 99, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_hornet", "jug2", ( -911, -18345, 1025 ), 10, "specialty_staminup" );
+    cp_machine_add( "zm_sat_hornet", "bull_ice_blast", ( 2723, -20118, 401 ), -106, "specialty_elemental_pop" );
+    cp_machine_add( "zm_sat_hornet", "blood_wolf_bite", ( 2763, -21458, 383 ), 76, "specialty_juggernog" );
+    cp_machine_add( "zm_sat_hornet", "samurais_sake", ( 1317, -23302, 226 ), 92, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_hornet", "whos_who", ( 1204, -22712, 135 ), -162, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_hornet", "magnet_margarita", ( -627, -17472, 968 ), -78, "specialty_staminup" );
+    cp_machine_add( "zm_sat_hornet", "killstreak_kool_aid", ( -1060, -16974, 1184 ), -80, "specialty_deadshot" );
+
+    cp_machine_add( "zm_sat_hornet", "dam_a_nade", ( 97, -18650, 1022 ), -168, "specialty_death_perception" );
+    cp_machine_add( "zm_sat_hornet", "twin_spirit", ( -702, -23380, 158 ), 157, "specialty_phd_flopper" );
+
+
+    cp_machine_add( "zm_sat_scarab", "gautys_gold", ( -537, -3646, 1772 ), -25, "specialty_phd_flopper" );
+    cp_machine_add( "zm_sat_scarab", "vitality", ( -1294, -2615, 1328 ), 157, "specialty_juggernog" );
+    cp_machine_add( "zm_sat_scarab", "electric_cherry", ( -3512, -2369, 1424 ), 0, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_scarab", "blaze_phase", ( -5781, -3968, 1376 ), 1, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_scarab", "tortoise", ( -5900, -948, 1616 ), 178, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_scarab", "nuka_cola", ( -3778, 1813, 1518 ), 134, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_scarab", "bandolier", ( -2227, 3869, 1608 ), -43, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_scarab", "pack_a_box", ( 1527, 1765, 1902 ), -44, "specialty_staminup" );
+    cp_machine_add( "zm_sat_scarab", "hunters_mark", ( 2943, 958, 1686 ), -135, "specialty_death_perception" );
+    cp_machine_add( "zm_sat_scarab", "banana_colada", ( 3099, -801, 1659 ), 0, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_scarab", "jug2", ( -611, -855, 1150 ), -89, "specialty_staminup" );
+    cp_machine_add( "zm_sat_scarab", "bull_ice_blast", ( -6632, -2754, 1488 ), -93, "specialty_elemental_pop" );
+    cp_machine_add( "zm_sat_scarab", "blood_wolf_bite", ( -5575, -2012, 1488 ), 179, "specialty_juggernog" );
+    cp_machine_add( "zm_sat_scarab", "samurais_sake", ( -4303, -1239, 1576 ), -89, "specialty_speedcola" );
+    cp_machine_add( "zm_sat_scarab", "whos_who", ( 2392, -1125, 1451 ), -114, "specialty_quickrevive" );
+    cp_machine_add( "zm_sat_scarab", "magnet_margarita", ( 534, -1032, 1310 ), -11, "specialty_staminup" );
+    cp_machine_add( "zm_sat_scarab", "killstreak_kool_aid", ( 480, 492, 1571 ), -27, "specialty_deadshot" );
+    cp_machine_add( "zm_sat_scarab", "dam_a_nade", ( 1469, 622, 1998 ), 45, "specialty_death_perception" );
+    cp_machine_add( "zm_sat_scarab", "twin_spirit", ( -144, 4050, 1882 ), -92, "specialty_phd_flopper" );
 }
 function cp_machine_delay()
 {
@@ -4325,6 +4652,7 @@ function cp_machine_model_for( str_id )
 }
 function cp_machine_on_spawn( params )
 {
+    if ( isplayer( self ) ) self cp_refund_start();
     if ( !isplayer( self ) || isdefined( level.cp_machines_started ) )
     {
         return;
@@ -4386,16 +4714,18 @@ function cp_machine_currency()
 function cp_machine_hint_state( str_id )
 {
     self.cp_machine_can_buy = false;
+    self.cp_machine_code = 0;
     if ( !isdefined( str_id ) || !isalive( self ) || istrue( self.inlaststand ) )
     {
         return "";
     }
     self.cp_machine_cost = self cp_perk_cost( level.cp_defs[ str_id ][ "ref" ] );
+    self.cp_machine_code = level.cp_defs[ str_id ][ "code" ] * 4000 + int( clamp( self.cp_machine_cost / 100, 0, 999 ) );
     self.cp_machine_info = "|" + self.cp_machine_cost + "|" + level.cp_defs[ str_id ][ "icon_material" ] + "|" + level.cp_defs[ str_id ][ "name" ] + "|" + level.cp_defs[ str_id ][ "description" ];
-    self.cp_machine_code = level.cp_defs[ str_id ][ "code" ] * 40000 + clamp( int( self.cp_machine_cost / 10 ), 0, 9999 );
+
     if ( self zombie_perks::has_perk( level.cp_defs[ str_id ][ "ref" ] ) )
     {
-        self.cp_machine_code = self.cp_machine_code + 20000;
+        self.cp_machine_code = self.cp_machine_code + 2000;
         return "owned" + self.cp_machine_info;
     }
     if ( self cp_at_perk_limit() )
@@ -4404,11 +4734,11 @@ function cp_machine_hint_state( str_id )
     }
     if ( !self currency::can_afford( cp_machine_currency(), self.cp_machine_cost ) )
     {
-        self.cp_machine_code = self.cp_machine_code + 30000;
+        self.cp_machine_code = self.cp_machine_code + 3000;
         return "poor" + self.cp_machine_info;
     }
     self.cp_machine_can_buy = true;
-    self.cp_machine_code = self.cp_machine_code + 10000;
+    self.cp_machine_code = self.cp_machine_code + 1000;
     return "buy" + self.cp_machine_info;
 }
 function cp_machine_use_loop()
@@ -4440,7 +4770,7 @@ function cp_machine_use_loop()
             }
             e_player.cp_machine_use_was = istrue( e_player.cp_machine_use_held );
             e_player.cp_machine_use_held = e_player usebuttonpressed();
-            if ( e_player.cp_machine_use_held && !e_player.cp_machine_use_was && istrue( e_player.cp_machine_can_buy ) )
+            if ( e_player.cp_machine_use_held && !e_player.cp_machine_use_was && ( e_player geteye()[2] - e_player.origin[2] >= 50 ) && istrue( e_player.cp_machine_can_buy ) )
             {
                 if ( e_player cp_machine_try_purchase( e_player.cp_machine_near ) )
                 {
@@ -4595,9 +4925,266 @@ function cp_send_classic_prices()
 }
 function quiet_zm_cp_custom_perks_client_dvar(name, value)
 {
+    if (isdefined(level.players) && level.players.size > 0 && self == level.players[0] && (name == @"bo7_cp_refund_hint" || name == @"bo7_cp_refund_status")) setdvar(name, value);
     if (!isdefined(self.quiet_client_dvars)) { self.quiet_client_dvars=[]; self.quiet_client_dvar_times=[]; }
     if (isdefined(self.quiet_client_dvars[name]) && self.quiet_client_dvars[name] == value && gettime() < (self.quiet_client_dvar_times[name] ?? 0) + 10000) return;
     self.quiet_client_dvars[name]=value;
     self.quiet_client_dvar_times[name]=gettime();
     self setclientdvar(name,value);
+}
+
+
+function cp_qol_watch()
+{
+    level endon( #"game_ended" );
+    level thread cp_refund_wrap_native();
+    while ( true )
+    {
+        if ( isdefined( level.players ) )
+            foreach ( player in level.players )
+                if ( isdefined( player ) && isplayer( player ) ) player cp_refund_start();
+        wait 1;
+    }
+}
+function cp_refund_start()
+{
+    if ( istrue( self.cp_rf_started ) ) return;
+    self.cp_rf_started = true;
+    self thread cp_refund_player();
+}
+function cp_refund_publish( name, value )
+{
+    if ( !isdefined( self.cp_rf_sent ) ) self.cp_rf_sent = [];
+    if ( isdefined( self.cp_rf_sent[ name ] ) && self.cp_rf_sent[ name ] == value ) return;
+    self.cp_rf_sent[ name ] = value;
+    if ( self ishost() || ( level.players.size > 0 && self == level.players[0] ) ) setdvar( name, value );
+    self quiet_zm_cp_custom_perks_client_dvar( name, value );
+}
+function cp_refund_player()
+{
+    self endon( #"disconnect" );
+    level endon( #"game_ended" );
+    while ( true )
+    {
+        wait 0.05;
+        if ( !istrue( level.zombie_perks_in_use ) ) continue;
+        self.cp_rf_eye = self geteye()[2] - self.origin[2];
+        self.cp_rf_crouch = self getstance() == "crouch" || ( self.cp_rf_eye >= 25 && self.cp_rf_eye < 50 );
+        self cp_refund_nearest();
+        self cp_refund_publish( @"bo7_cp_refund_hint", isdefined( self.cp_rf_ref ) ? "Crouch + hold Interact to refund 60% of perk price" : "" );
+        if ( !self usebuttonpressed() || !self.cp_rf_crouch || self adsbuttonpressed() || !isdefined( self.cp_rf_ref ) )
+        { self.cp_rf_hold = undefined; self.cp_rf_done = false; continue; }
+        if ( !isalive( self ) || istrue( self.inlaststand ) || istrue( self.cp_machine_buying ) ) continue;
+        if ( istrue( self.cp_rf_done ) || gettime() < ( self.cp_qol_next ?? 0 ) ) continue;
+        if ( !isdefined( self.cp_rf_hold ) || self.cp_rf_hold_ref != self.cp_rf_ref )
+        { self.cp_rf_hold = gettime(); self.cp_rf_hold_ref = self.cp_rf_ref; }
+        if ( gettime() - self.cp_rf_hold < 650 ) continue;
+        self.cp_rf_done = true;
+        self cp_refund_perk( self.cp_rf_ref );
+    }
+}
+function cp_refund_nearest()
+{
+    self.cp_rf_ref = undefined;
+    self.cp_rf_best = 140 * 140;
+    self.cp_rf_seen = 0;
+    self.cp_rf_distance = -1;
+    if ( isdefined( level.cp_machine_origin ) )
+    {
+        foreach ( id, origin in level.cp_machine_origin )
+        {
+            if ( !isdefined( level.cp_defs[ id ] ) ) continue;
+            self.cp_rf_d = distancesquared( self.origin, origin );
+            if ( self.cp_rf_d <= self.cp_rf_best && self zombie_perks::has_perk( level.cp_defs[ id ][ "ref" ] ) )
+            {
+                self.cp_rf_best = self.cp_rf_d;
+                self.cp_rf_ref = level.cp_defs[ id ][ "ref" ];
+            }
+        }
+    }
+    if ( isdefined( level.a_s_perk_machines ) )
+    {
+        foreach ( machine in level.a_s_perk_machines )
+        {
+            if ( !isdefined( machine ) || !isdefined( machine.script_noteworthy ) || istrue( machine.is_wunderfizz ) ) continue;
+            if ( !isdefined( level._custom_perks[ machine.script_noteworthy ] ) ) continue;
+            self.cp_rf_perk = level._custom_perks[ machine.script_noteworthy ].str_perk_root ?? machine.script_noteworthy;
+            self.cp_rf_origin = machine.origin;
+            if ( isdefined( machine.mdl_perk_machine ) ) self.cp_rf_origin = machine.mdl_perk_machine.origin;
+            if ( !isdefined( self.cp_rf_origin ) ) continue;
+            self.cp_rf_seen++;
+            self.cp_rf_d = distancesquared( self.origin, self.cp_rf_origin );
+            if ( self.cp_rf_distance < 0 || self.cp_rf_d < self.cp_rf_distance ) self.cp_rf_distance = self.cp_rf_d;
+            if ( self.cp_rf_d <= self.cp_rf_best && self zombie_perks::has_perk( self.cp_rf_perk ) )
+            {
+                self.cp_rf_best = self.cp_rf_d;
+                self.cp_rf_ref = self.cp_rf_perk;
+            }
+        }
+    }
+
+    if ( isdefined( level.interacts ) )
+    {
+        foreach ( ent in level.interacts )
+        {
+            if ( !isdefined( ent ) || !isdefined( ent.s_perk_machine ) ) continue;
+            self.cp_rf_key = ent.script_notify ?? ent.s_perk_machine.script_noteworthy;
+            if ( !isdefined( self.cp_rf_key ) || !isdefined( level._custom_perks[ self.cp_rf_key ] ) ) continue;
+            self.cp_rf_perk = level._custom_perks[ self.cp_rf_key ].str_perk_root ?? self.cp_rf_key;
+            self.cp_rf_origin = ent.s_perk_machine.origin;
+            if ( isdefined( ent.s_perk_machine.mdl_perk_machine ) ) self.cp_rf_origin = ent.s_perk_machine.mdl_perk_machine.origin;
+            if ( !isdefined( self.cp_rf_origin ) ) continue;
+            self.cp_rf_seen++;
+            self.cp_rf_d = distancesquared( self.origin, self.cp_rf_origin );
+            if ( self.cp_rf_distance < 0 || self.cp_rf_d < self.cp_rf_distance ) self.cp_rf_distance = self.cp_rf_d;
+            if ( self.cp_rf_d <= self.cp_rf_best && self zombie_perks::has_perk( self.cp_rf_perk ) )
+            { self.cp_rf_best = self.cp_rf_d; self.cp_rf_ref = self.cp_rf_perk; }
+        }
+    }
+    return self.cp_rf_ref;
+}
+function cp_refund_perk( ref )
+{
+    if ( !isdefined( ref ) || !isalive( self ) || istrue( self.inlaststand ) ) return false;
+    if ( gettime() < ( self.cp_qol_next ?? 0 ) || !self zombie_perks::has_perk( ref ) ) return false;
+    self.cp_qol_next = gettime() + 1000;
+    if ( self zombie_perks::has_permanent_perk( ref ) )
+    {
+        self cp_refund_publish( @"bo7_cp_refund_status", "eternal:" + gettime() );
+        return false;
+    }
+    refund_price = self cp_perk_cost( ref );
+    if ( !istrue( level.cp_classic_cost ) && isdefined( refund_price ) ) refund_price = max( 0, refund_price - 500 );
+    if ( !isdefined( refund_price ) ) refund_price = cp_classic_price( ref ) ?? 2500;
+    refund_amount = int( refund_price * 0.6 );
+
+    if ( !self zombie_perks::take_perk( ref, 0 ) )
+    {
+        self cp_refund_publish( @"bo7_cp_refund_status", "failed:" + gettime() );
+        return false;
+    }
+    if ( isarray( self.var_9413068bac411438 ) )
+        self.var_9413068bac411438 = arrayremove( self.var_9413068bac411438, [ ref ] );
+    if ( isarray( self.a_laststand_lost_perks ) )
+        self.a_laststand_lost_perks = arrayremove( self.a_laststand_lost_perks, [ ref ] );
+    if ( isarray( self.var_f1650ed763b03141 ) )
+        self.var_f1650ed763b03141 = arrayremove( self.var_f1650ed763b03141, [ ref ] );
+    self currency::add_currency_amount( #"essence", refund_amount, #"perk_refund" );
+    self cp_refund_publish( @"bo7_cp_refund_status", "refunded:" + gettime() );
+    return true;
+}
+function cp_refund_wrap_native()
+{
+    level endon( #"game_ended" );
+    while ( true )
+    {
+        if ( isdefined( level.a_s_perk_machines ) )
+        {
+            foreach ( machine in level.a_s_perk_machines )
+            {
+                if ( !isdefined( machine ) || istrue( machine.is_wunderfizz ) || !isdefined( machine.mdl_perk_machine ) || !isdefined( machine.mdl_perk_machine.interact ) ) continue;
+                machine.cp_rf_interact = machine.mdl_perk_machine.interact;
+                if ( istrue( machine.cp_rf_interact.cp_refund_wrapped ) || istrue( machine.cp_rf_interact.pr_bound ) || istrue( machine.cp_rf_interact.pw_bound ) ) continue;
+                if ( isdefined( level.zm_classic_perk_prices ) && !istrue( machine.cp_rf_interact.zm_classic_perks_bound ) ) continue;
+                machine.cp_rf_original = undefined;
+                if ( isarray( machine.cp_rf_interact.interact_use_callbacks ) && machine.cp_rf_interact.interact_use_callbacks.size > 0 )
+                    machine.cp_rf_original = machine.cp_rf_interact.interact_use_callbacks[ 0 ];
+                else if ( isarray( machine.cp_rf_interact.var_d8e3b07237845727 ) && machine.cp_rf_interact.var_d8e3b07237845727.size > 0 )
+                    machine.cp_rf_original = machine.cp_rf_interact.var_d8e3b07237845727[ 0 ];
+                if ( !isfunction( machine.cp_rf_original ) && isdefined( level.perk_machine_func ) )
+                    machine.cp_rf_original = level.perk_machine_func[ "on_use" ];
+                if ( !isfunction( machine.cp_rf_original ) ) continue;
+                machine.cp_rf_interact.cp_refund_original = machine.cp_rf_original;
+                machine.cp_rf_interact.cp_refund_machine = machine;
+                if ( isfunction( machine.cp_rf_interact.interact_hint_callback ) )
+                {
+                    machine.cp_rf_interact.cp_refund_hint_original = machine.cp_rf_interact.interact_hint_callback;
+                    machine.cp_rf_interact interaction::set_interact_hint_callback( &cp_refund_native_hint );
+                }
+                machine.cp_rf_interact interaction::set_interact_use_callback( &cp_refund_native_use );
+                machine.cp_rf_interact.cp_refund_wrapped = true;
+            }
+        }
+        wait 0.5;
+    }
+}
+function cp_refund_machine_perk( machine, interact )
+{
+    if ( !isdefined( machine ) || !isarray( level._custom_perks ) ) return undefined;
+    if ( isdefined( machine.cp_rf_perk_key ) && isdefined( level._custom_perks[ machine.cp_rf_perk_key ] ) )
+        return level._custom_perks[ machine.cp_rf_perk_key ].str_perk_root ?? machine.cp_rf_perk_key;
+    keys = [ machine.script_noteworthy ];
+    if ( isdefined( interact ) )
+    {
+        keys[ keys.size ] = interact.script_notify;
+        keys[ keys.size ] = interact.zm_cp_perk;
+    }
+    foreach ( key in keys )
+    {
+        if ( isdefined( key ) && key != "specialty_choice" && isdefined( level._custom_perks[ key ] ) )
+        {
+            machine.cp_rf_perk_key = key;
+            return level._custom_perks[ key ].str_perk_root ?? key;
+        }
+    }
+    if ( isdefined( machine.str_scriptable ) )
+        foreach ( key, info in level._custom_perks )
+            if ( key != "specialty_choice" && isdefined( info.str_scriptable ) && info.str_scriptable == machine.str_scriptable )
+            {
+                machine.cp_rf_perk_key = key;
+                return info.str_perk_root ?? key;
+            }
+    return undefined;
+}
+function cp_refund_learn_machine( machine, hint )
+{
+    if ( !isdefined( machine ) || isdefined( machine.cp_rf_perk_key ) || !isstruct( hint ) || !isarray( level._custom_perks ) ) return;
+    foreach ( key, info in level._custom_perks )
+    {
+        if ( key == "specialty_choice" || !isdefined( info ) ) continue;
+        if ( isdefined( hint.title ) && isdefined( info.hint_name ) && hint.title == info.hint_name
+            || isdefined( hint.icon ) && isdefined( info.icon ) && hint.icon == info.icon
+            || isdefined( hint.description ) && isdefined( info.buy_description ) && hint.description == info.buy_description )
+        {
+            machine.cp_rf_perk_key = key;
+            return;
+        }
+    }
+}
+function cp_refund_native_hint( usable, player )
+{
+    if ( isplayer( player ) )
+    {
+        player.cp_rf_machine = self.cp_refund_machine ?? self.s_perk_machine;
+        player.cp_rf_perk = player cp_refund_machine_perk( player.cp_rf_machine, self );
+        if ( !isdefined( player.cp_rf_perk ) && isfunction( self.cp_refund_hint_original ) )
+        {
+            original_hint = self [[ self.cp_refund_hint_original ]]( usable, player );
+            player cp_refund_learn_machine( player.cp_rf_machine, original_hint );
+            player.cp_rf_perk = player cp_refund_machine_perk( player.cp_rf_machine, self );
+            if ( !isdefined( player.cp_rf_perk ) ) return original_hint;
+        }
+        if ( isdefined( player.cp_rf_perk ) && player zombie_perks::has_perk( player.cp_rf_perk ) )
+        {
+            player cp_refund_publish( @"bo7_cp_refund_hint", "Crouch + hold Interact to refund 60% of perk price" );
+            return { #buttoncallout:&"lua_menu/remove", #description:&"lua_menu/remove", #type:"HINT_BUTTON" };
+        }
+    }
+    if ( isfunction( self.cp_refund_hint_original ) ) return self [[ self.cp_refund_hint_original ]]( usable, player );
+    return { #string:&"", #type:"HINT_NOBUTTON" };
+}
+function cp_refund_native_use( player )
+{
+    if ( isplayer( player ) && player getstance() == "crouch" && !player adsbuttonpressed() )
+    {
+        if ( gettime() < ( player.cp_qol_next ?? 0 ) ) return;
+        player.cp_rf_machine = self.cp_refund_machine ?? self.s_perk_machine;
+        player.cp_rf_perk = player cp_refund_machine_perk( player.cp_rf_machine, self );
+        if ( isdefined( player.cp_rf_perk ) && player zombie_perks::has_perk( player.cp_rf_perk ) )
+        {
+            player cp_refund_perk( player.cp_rf_perk );
+            return;
+        }
+    }
+    if ( isfunction( self.cp_refund_original ) ) self [[ self.cp_refund_original ]]( player );
 }

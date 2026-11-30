@@ -2,9 +2,11 @@
 // @augment major Static Salvage | Zombies killed by the electric shock have a chance to give you an armor plate.
 // @augment major Unrestrained Current | Allows Electric Cherry to activate on special and elite zombies.
 // @augment minor Quick Charge | Cooldown time reduced by 50%.
-// @augment minor Muscle Milk | Melee hits on zombies also set off the electric shock (same cooldown).
+// @augment minor Pop Shocks | Melee hits on zombies also set off the electric shock (same cooldown).
 // @augment minor High Voltage | The electric shock deals 5% more damage.
 // @augment minor Long Fuse | The stun lasts 4 seconds instead of 2.
+
+
 #using scripts\common\ai\aitypes\shared\zombie\zombie_utils;
 #using scripts\common\callbacks;
 #using scripts\common\status_effects\effect_stun;

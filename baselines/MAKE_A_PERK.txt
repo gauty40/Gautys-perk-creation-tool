@@ -9,7 +9,7 @@ Perks live in one Kronos mod: kronos/mods/custom_perks
    Save it as perk_your_perk.gsc.
 2. Replace every template_perk with your lowercase ID, for example ember_brew. This updates the namespace,
    functions, perk reference, ownership marker and augment fields together. No spaces or punctuation.
-3. Set def["code"] to an unused perk code from 1 to 249. The kit refuses codes already in use. Codes from 100 up
+3. Set def["code"] to an unused perk code from 1 to 2299. The kit refuses codes already in use. Codes from 100 up
    are free in the bundled set.
 4. Set the display name, description and price in def. Keep drink_from as specialty_juggernog unless you have
    tested another drink animation.
@@ -41,5 +41,5 @@ Set def["creator"] = "Your Name"; in your perk GSC. The Custom Perks panel shows
 selected perk. Use an empty string or omit the field to hide the credit.
 
 RESERVED VALUES (other mods share the perk_choice_purchase channel)
-Purchases 1701-1949 (1700 + code), HUD slots 9000-9003, Ring of Fire 21000-21999, slot machine close 23000,
+Purchases 1701-3999 (1700 + code), HUD slots 9000-9003, Ring of Fire 21000-21999, slot machine close 23000,
 golden forge 24100, bank 24200. The kit picks augment sync ranges outside all of these.

@@ -3,8 +3,10 @@
 // @augment major Oh Yeah! | Earning a killstreak blasts every zombie within 300 units of you.
 // @augment minor Refill | Needs 120 kills instead of 150.
 // @augment minor Brain Freeze | Critical kills count double.
-// @augment minor Sugar Rush | Earning a killstreak refills your ammo.
-// @augment minor Tall Glass | Earning a killstreak gives 1000 Essence.
+// @augment minor Sugar Rush | Earning a killstreak has a 25% chance to refill your ammo.
+// @augment minor Tall Glass | Earning a killstreak gives 100 Essence.
+
+
 #using scripts\common\callbacks;
 #using scripts\common\utility;
 #using scripts\mp\common\killstreaks\killstreaks;
@@ -125,7 +127,8 @@ function killstreak_kool_aid_on_earn()
             zombie dodamage( zombie.kka_blast, zombie.origin, self, self, "MOD_EXPLOSIVE", "<explicitweaponnone>", "none", undefined, 65536 );
         }
     }
-    if ( killstreak_kool_aid_has_minor( self, 3 ) )
+
+    if ( killstreak_kool_aid_has_minor( self, 3 ) && randomint( 4 ) == 0 )
     {
         foreach ( w_weapon in self getweaponslistprimaries() )
         {
@@ -134,7 +137,7 @@ function killstreak_kool_aid_on_earn()
     }
     if ( killstreak_kool_aid_has_minor( self, 4 ) )
     {
-        self currency::add_currency_amount( #"essence", 1000, #"killstreak_kool_aid_points" );
+        self currency::add_currency_amount( #"essence", 100, #"killstreak_kool_aid_points" );
     }
 }
 function killstreak_kool_aid_deliver()

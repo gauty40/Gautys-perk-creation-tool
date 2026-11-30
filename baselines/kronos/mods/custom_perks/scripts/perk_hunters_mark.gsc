@@ -5,6 +5,8 @@
 // @augment minor Lingering Mark | The mark lasts 6 seconds longer.
 // @augment minor Open Season | Killing the marked zombie resets the cooldown instantly.
 // @augment minor Bounty | Killing the marked zombie gives 25 points.
+
+
 #using scripts\common\utility;
 #using scripts\mp\currency;
 #using scripts\mp\objidpoolmanager;

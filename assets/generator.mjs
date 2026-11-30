@@ -3,7 +3,7 @@
 export const MOD='kronos/mods/custom_perks/';
 export const DIRS={scripts:MOD+'scripts/',lua:MOD+'lua/',images:MOD+'images/'};
 export const PATHS={manager:DIRS.scripts+'zm_cp_custom_perks.gsc',lua:DIRS.lua+'bo7_custom_perks_post.lua',persist:DIRS.lua+'bo7_custom_perks_persist_post.lua'};
-export const MAX_CODE=249;
+export const MAX_CODE=2299;
 export const isScript=key=>key.startsWith(DIRS.scripts)&&key.endsWith('.gsc')&&!key.slice(DIRS.scripts.length).includes('/');
 const enc=new TextEncoder(),dec=new TextDecoder();
 export const bytes=v=>typeof v==='string'?enc.encode(v):v;
@@ -53,7 +53,7 @@ function cp_receive_generated_${id}( channel, value )
 `;}
 function stripRoutes(manager,id){return manager.replace(new RegExp('\\n?// BEGIN GENERATED COOP '+escape(id)+'\\r?\\n[\\s\\S]*?// END GENERATED COOP '+escape(id)+'[^\\n]*\\n?'),'\n').replace(new RegExp('^.*if \\( self cp_receive_generated_'+escape(id)+'\\( channel, menuitemindex \\) \\) return;[^\\n]*\\n','gm'),'');}
 // Augment co-op sync blocks (base + pick 0-999) go through Engine.NotifyServer, which carries 32-bit values (the game packs
-// 32-bit loot pings into it), so a range only has to stay clear of 1700-1949 purchases (1700 + code), 9000-9003 HUD slots
+// 32-bit loot pings into it), so a range only has to stay clear of 1701-3999 purchases (1700 + code), 9000-9003 HUD slots
 // and the other mods on that channel: Ring of Fire 21000-21999, slot machine close 23000, forge 24100, bank 24200.
 function allocation(manager,lua,id){const fixed={vitality:5000,bandolier:8000,tortoise:7000,gautys_gold:4000,electric_cherry:6000};if(fixed[id])return fixed[id];const existing=new RegExp('// @coop_sync '+escape(id)+' (\\d+)').exec(manager);if(existing)return +existing[1];const used=new Set([4000,5000,6000,7000,8000,9000,12000,21000,23000,24000]);for(const m of (manager+'\n'+lua).matchAll(/(?:syncBase\s*=\s*|\/\/ @coop_sync [a-z0-9_]+ )(\d+)/g))used.add(+m[1]);for(let n=10000;n<=999000;n+=1000)if(!used.has(n))return n;fail('No free co-op sync range remains.');}
 function purchaseSpan(manager,id){const call='self thread purchase_custom_perk( "'+id+'", "specialty_'+id+'" );';const pos=manager.indexOf(call);if(pos<0)return null;const start=manager.lastIndexOf('\n    ',manager.lastIndexOf('if ( menuitemindex ==',pos))+1;const open=manager.indexOf('{',start);if(open>pos)fail('Unknown purchase branch layout.');return [start,closing(manager,open)+1];}
